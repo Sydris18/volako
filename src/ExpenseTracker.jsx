@@ -69,26 +69,37 @@ export default function ExpenseTracker({ userId, onLogout }) {
   // Charger les données depuis Firebase
   useEffect(() => {
     const userDoc = doc(db, "users", userId);
-    const unsubscribe = onSnapshot(userDoc, (docSnap) => {
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        const initializedData = {
-          transactions: data.transactions || [],
-          bankBalance: data.bankBalance || 0,
-          cashBalance: data.cashBalance || 0,
-          isFirstLogin: data.isFirstLogin !== false,
-          customCategories: data.customCategories || []
-        };
+    const unsubscribe = onSnapshot(
+      userDoc,
+      (docSnap) => {
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          const initializedData = {
+            transactions: data.transactions || [],
+            bankBalance: data.bankBalance || 0,
+            cashBalance: data.cashBalance || 0,
+            isFirstLogin: data.isFirstLogin !== false,
+            customCategories: data.customCategories || []
+          };
 
-        setData(initializedData);
+          setData(initializedData);
 
-        if (initializedData.isFirstLogin) {
-          setShowWelcome(true);
+          if (initializedData.isFirstLogin) {
+            setShowWelcome(true);
+          }
+        } else {
+          setDoc(userDoc, { transactions: [], bankBalance: 0, cashBalance: 0, isFirstLogin: true, customCategories: [] });
         }
-      } else {
-        setDoc(userDoc, { transactions: [], bankBalance: 0, cashBalance: 0, isFirstLogin: true, customCategories: [] });
+      },
+      (error) => {
+        // Ignorer silencieusement les AbortError (annulations normales de requêtes)
+        if (error.name === 'AbortError' || error.message?.includes('aborted')) {
+          return;
+        }
+        // Loguer uniquement les vraies erreurs
+        console.error('Erreur Firebase:', error);
       }
-    });
+    );
     return unsubscribe;
   }, [userId]);
 
@@ -97,7 +108,10 @@ export default function ExpenseTracker({ userId, onLogout }) {
     try {
       await setDoc(doc(db, "users", userId), newData);
     } catch (error) {
-      console.error("Erreur de sauvegarde:", error);
+      // Ignorer silencieusement les AbortError (annulations normales)
+      if (error.name !== 'AbortError' && !error.message?.includes('aborted')) {
+        console.error("Erreur de sauvegarde:", error);
+      }
     }
     setSaving(false);
   };

@@ -246,25 +246,8 @@ export default function ExpenseTracker({ userId, onLogout }) {
   return (
     <>
     {/* Main App Container */}
-    <div style={{ fontFamily: "'Sora', sans-serif", background: "#0D0D14", minHeight: "100vh", color: "#E8E8F0" }}>
+    <div style={{ background: "#0D0D14", minHeight: "100vh", color: "#E8E8F0" }}>
       <div style={{ maxWidth: 600, margin: "0 auto" }}>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        ::-webkit-scrollbar { width: 4px; }
-        ::-webkit-scrollbar-track { background: #1A1A28; }
-        ::-webkit-scrollbar-thumb { background: #3A3A5C; border-radius: 2px; }
-        .card { background: #13131E; border: 1px solid #1E1E30; border-radius: 16px; }
-        .btn { cursor: pointer; border: none; border-radius: 10px; font-family: 'Sora', sans-serif; font-weight: 600; transition: all 0.2s; }
-        .btn:active { transform: scale(0.97); }
-        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-        .input { background: #0D0D14; border: 1px solid #2A2A3C; border-radius: 10px; color: #E8E8F0; font-family: 'Sora', sans-serif; outline: none; transition: border-color 0.2s; }
-        .input:focus { border-color: #5A9BE8; }
-        .nav-btn { cursor: pointer; background: none; border: none; font-family: 'Sora', sans-serif; color: #606080; font-size: 13px; font-weight: 600; padding: 8px 16px; border-radius: 8px; transition: all 0.2s; }
-        .nav-btn.active { background: #1E1E30; color: "#E8E8F0; }
-        @keyframes slideIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
-        .tx-item { animation: slideIn 0.3s ease forwards; }
-      `}</style>
 
       {/* Header */}
       <div style={{ padding: "20px 20px 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>

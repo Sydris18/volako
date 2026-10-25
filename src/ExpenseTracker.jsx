@@ -6,8 +6,8 @@ import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
 import { IconHome, IconList, IconPlus, IconUsers, IconSettings, IconSun, IconMoon, IconCloudOff, IconCloudUpload } from "@tabler/icons-react";
 import { db, auth } from "./firebaseConfig.js";
 import {
-  DEFAULT_CATEGORIES, CATEGORY_COLORS, EMPTY_DATA,
-  sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyRecurring, monthOf, todayMG, toCSV, downloadFile,
+  DEFAULT_CATEGORIES, CATEGORY_COLORS, EMPTY_DATA, SOURCES, SUGGESTED_SOURCES,
+  hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyRecurring, monthOf, todayMG, toCSV, downloadFile,
 } from "./lib/finance.js";
 import { resolveTheme } from "./lib/appearance.js";
 import DashboardView from "./components/DashboardView.jsx";
@@ -194,15 +194,28 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
     showToast("Soldes enregistrés.");
   };
 
-  const addAccount = ({ label, icon, start }) => {
-    const color = CATEGORY_COLORS[(data.customSources.length + 3) % CATEGORY_COLORS.length];
-    update({ customSources: [...data.customSources, { id: "src_" + Date.now(), label, icon, color, start }] });
+  // Suggestions d'ajout : comptes de base masqués, puis comptes suggérés pas encore créés
+  const accountSuggestions = [
+    ...SOURCES.filter(s => hiddenSourceIdsOf(data).includes(s.id)).map(s => ({ label: s.label, icon: s.icon, color: s.color, baseId: s.id })),
+    ...SUGGESTED_SOURCES.filter(s => !data.customSources.some(c => c.label === s.label)),
+  ];
+
+  // baseId : réactiver un compte de base masqué ; sinon créer un compte ajouté
+  const addAccount = ({ label, icon, start, baseId, color }) => {
+    if (baseId) {
+      update(showSourceChanges(data, baseId, start));
+    } else {
+      const newColor = color || CATEGORY_COLORS[(data.customSources.length + 3) % CATEGORY_COLORS.length];
+      update({ customSources: [...data.customSources, { id: "src_" + Date.now(), label, icon, color: newColor, start }] });
+    }
     showToast(`« ${label} » ajouté.`);
   };
 
+  // Un compte ajouté est supprimé ; un compte de base est seulement masqué
   const deleteAccount = (id) => {
-    update({ customSources: data.customSources.filter(s => s.id !== id) });
-    showToast("Compte supprimé.");
+    if (SOURCES.some(s => s.id === id)) update(hideSourceChanges(data, id));
+    else update({ customSources: data.customSources.filter(s => s.id !== id) });
+    showToast("Compte retiré.");
   };
 
   const addCustomCategory = ({ label, icon }) => {
@@ -214,8 +227,10 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
     update({ customCategories: data.customCategories.filter(c => c.id !== id) });
   };
 
-  const completeWelcome = (balances) => {
-    update({ ...balances, isFirstLogin: false });
+  // fields : soldes et comptes de base masqués ; newSources : comptes à créer (Airtel Money, autre...)
+  const completeWelcome = ({ fields, newSources }) => {
+    const created = newSources.map((s, i) => ({ ...s, id: `src_${Date.now()}_${i}` }));
+    update({ ...fields, customSources: [...data.customSources, ...created], isFirstLogin: false });
     setShowWelcome(false);
   };
 
@@ -348,6 +363,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
       {(sheet === "accounts" || sheet === "accounts-add") && (
         <AccountsSheet
           sources={sources}
+          suggestions={accountSuggestions}
           transactions={data.transactions}
           recurring={data.recurring}
           startWithAdd={sheet === "accounts-add"}

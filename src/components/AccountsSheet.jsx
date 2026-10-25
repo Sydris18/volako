@@ -7,26 +7,41 @@ import { Sheet, Field, MoneyInput, ConfirmDialog } from "./ui.jsx";
 
 const FIRST_ICON = Object.keys(ACCOUNT_ICONS)[0];
 
-function AddAccountForm({ onAdd, autoFocus }) {
-  const [account, setAccount] = useState({ label: "", icon: FIRST_ICON, start: "" });
+function AddAccountForm({ suggestions, onAdd, autoFocus }) {
+  // baseId : renseigné quand on réactive un compte de base (MVola, Banque...) masqué
+  const [account, setAccount] = useState({ label: "", icon: FIRST_ICON, start: "", baseId: null, color: null });
   const [error, setError] = useState("");
 
   const submit = (e) => {
     e.preventDefault();
     if (!account.label.trim()) return setError("Donne un nom au compte, par exemple « Carte virtuelle ».");
-    onAdd({ label: account.label.trim(), icon: account.icon, start: parseInt(account.start) || 0 });
-    setAccount({ label: "", icon: FIRST_ICON, start: "" });
+    onAdd({ label: account.label.trim(), icon: account.icon, start: parseInt(account.start) || 0, baseId: account.baseId, color: account.color });
+    setAccount({ label: "", icon: FIRST_ICON, start: "", baseId: null, color: null });
     setError("");
   };
 
   return (
     <form onSubmit={submit} className="box stack" style={{ padding: 16, gap: 12 }}>
+      {suggestions.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {suggestions.map(sug => (
+            <button
+              key={sug.label}
+              type="button"
+              className={`filter ${account.label === sug.label ? "active" : ""}`}
+              onClick={() => { setAccount(a => ({ ...a, label: sug.label, icon: sug.icon, baseId: sug.baseId || null, color: sug.color })); setError(""); }}
+            >
+              {sug.label}
+            </button>
+          ))}
+        </div>
+      )}
       <Field label="Nom du compte" htmlFor="new-account-label">
         <input
           id="new-account-label"
           className="input"
           value={account.label}
-          onChange={e => { setAccount(a => ({ ...a, label: e.target.value })); setError(""); }}
+          onChange={e => { setAccount(a => ({ ...a, label: e.target.value, baseId: null, color: null })); setError(""); }}
           placeholder="Carte virtuelle, tirelire, Airtel Money…"
           autoComplete="off"
           autoFocus={autoFocus}
@@ -58,7 +73,7 @@ function AddAccountForm({ onAdd, autoFocus }) {
   );
 }
 
-export default function AccountsSheet({ sources, transactions, recurring, startWithAdd, onSave, onAddAccount, onDeleteAccount, onClose }) {
+export default function AccountsSheet({ sources, suggestions, transactions, recurring, startWithAdd, onSave, onAddAccount, onDeleteAccount, onClose }) {
   const [values, setValues] = useState({});  // soldes saisis, seulement pour les comptes touchés
   const [toDelete, setToDelete] = useState(null);
 
@@ -81,7 +96,7 @@ export default function AccountsSheet({ sources, transactions, recurring, startW
     onSave(starts);
   };
 
-  const addForm = <AddAccountForm onAdd={onAddAccount} autoFocus={startWithAdd} />;
+  const addForm = <AddAccountForm suggestions={suggestions} onAdd={onAddAccount} autoFocus={startWithAdd} />;
 
   return (
     <Sheet title="Mes comptes" onClose={onClose}>
@@ -96,11 +111,9 @@ export default function AccountsSheet({ sources, transactions, recurring, startW
                 <span style={{ color: tone(s.color), display: "grid" }}><Icon item={s} size={19} /></span>
                 <span className="ellipsis" style={{ color: "var(--ink)" }}>{s.label}</span>
                 <span style={{ marginLeft: "auto", fontWeight: 600, color: "var(--ink-3)", whiteSpace: "nowrap" }}>{formatCurrency(s.current)} aujourd'hui</span>
-                {s.custom && (
-                  <button type="button" className="icon-btn" style={{ width: 32, height: 32 }} aria-label={"Supprimer " + s.label} onClick={() => setToDelete(s)}>
-                    <IconTrash size={17} />
-                  </button>
-                )}
+                <button type="button" className="icon-btn" style={{ width: 32, height: 32 }} aria-label={"Retirer " + s.label} onClick={() => setToDelete(s)}>
+                  <IconTrash size={17} />
+                </button>
               </label>
               <MoneyInput id={"account-" + s.id} value={valueOf(s)} onChange={v => setValues(x => ({ ...x, [s.id]: v }))} />
             </div>
@@ -111,7 +124,13 @@ export default function AccountsSheet({ sources, transactions, recurring, startW
         {!startWithAdd && <><h3 className="section-title" style={{ marginTop: 8 }}>Ajouter un compte</h3>{addForm}</>}
       </div>
 
-      {toDelete && (usesOf(toDelete.id) > 0 ? (
+      {toDelete && (sources.length <= 1 ? (
+        <ConfirmDialog
+          title="C'est ton dernier compte"
+          message="Garde au moins un compte pour pouvoir noter tes opérations."
+          onCancel={() => setToDelete(null)}
+        />
+      ) : usesOf(toDelete.id) > 0 ? (
         <ConfirmDialog
           title="Ce compte est utilisé"
           message={`${usesOf(toDelete.id)} opération(s) passent par « ${toDelete.label} ». Supprime-les ou change leur compte d'abord.`}
@@ -119,9 +138,11 @@ export default function AccountsSheet({ sources, transactions, recurring, startW
         />
       ) : (
         <ConfirmDialog
-          title={`Supprimer « ${toDelete.label} » ?`}
-          message="Le compte disparaîtra de la liste, avec son solde."
-          confirmLabel="Supprimer"
+          title={`Retirer « ${toDelete.label} » ?`}
+          message={toDelete.custom
+            ? "Le compte disparaîtra de la liste, avec son solde."
+            : "Le compte sera masqué, avec son solde. Tu pourras le remettre depuis « Ajouter un compte »."}
+          confirmLabel="Retirer"
           onConfirm={() => { onDeleteAccount(toDelete.id); setToDelete(null); }}
           onCancel={() => setToDelete(null)}
         />

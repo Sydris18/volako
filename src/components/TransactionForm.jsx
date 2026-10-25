@@ -14,22 +14,25 @@ const TYPES = [
 const SOURCE_LABEL = { expense: "Payé avec", income: "Reçu sur", transfer: "Depuis" };
 
 // Valeurs du formulaire à partir d'une opération existante (ou des valeurs par défaut)
-const initialForm = (tx) => ({
+// Compte par défaut : les espèces si elles sont affichées, sinon le premier compte
+const initialForm = (tx, sources) => ({
   type: tx?.type || "expense",
   label: tx?.label || "",
   amount: tx ? String(tx.amount) : "",
   category: tx?.category || "food",
   date: tx?.date || todayMG(),
-  source: tx?.source || "cash",
-  to: tx?.to || "bank",
+  source: tx?.source || (sources.some(s => s.id === "cash") ? "cash" : sources[0]?.id),
+  to: tx?.to || sources.find(s => s.id !== (tx?.source || "cash"))?.id || sources[0]?.id,
   fee: tx?.fee ? String(tx.fee) : "",
   repeat: false,
 });
 
 export default function TransactionForm({ transaction, sources, categories, onSubmit, onDelete, onClose }) {
-  const [form, setForm] = useState(() => initialForm(transaction));
+  const [form, setForm] = useState(() => initialForm(transaction, sources));
   const sourceLabel = (id) => sources.find(s => s.id === id)?.label;
-  const otherSource = (id) => sources.find(s => s.id !== id).id;
+  const otherSource = (id) => sources.find(s => s.id !== id)?.id ?? id;
+  // Un transfert demande au moins deux comptes
+  const types = sources.length > 1 ? TYPES : TYPES.filter(t => t.id !== "transfer");
   const [error, setError] = useState("");
   const set = (field, value) => {
     setForm(f => ({ ...f, [field]: value }));
@@ -90,7 +93,7 @@ export default function TransactionForm({ transaction, sources, categories, onSu
   return (
     <Sheet title={isEdit ? "Modifier l'opération" : "Nouvelle opération"} onClose={onClose}>
       <form onSubmit={submit} className="stack" noValidate>
-        <Segmented label="Type d'opération" options={TYPES} value={form.type} onChange={changeType} />
+        <Segmented label="Type d'opération" options={types} value={form.type} onChange={changeType} />
 
         <Field label="Montant" htmlFor="tx-amount">
           <AmountField id="tx-amount" value={form.amount} onChange={v => set("amount", v)} />

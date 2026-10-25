@@ -10,6 +10,11 @@ export const SOURCES = [
   { id: "orange", label: "Orange Money", icon: "mobileMessage", color: "#F2A160", field: "orangeMoneyBalance" },
 ];
 
+// Comptes proposés à l'accueil en plus des comptes de base (créés comme comptes ajoutés si cochés)
+export const SUGGESTED_SOURCES = [
+  { label: "Airtel Money", icon: "mobile", color: "#EE9AB0" },
+];
+
 export const DEFAULT_CATEGORIES = [
   { id: "food", label: "Alimentation", icon: "food", color: "#F2A160" },
   { id: "transport", label: "Transport", icon: "bus", color: "#8DB4EE" },
@@ -28,7 +33,9 @@ export const CATEGORY_COLORS = ["#EE9AB0", "#7CCBC4", "#D9B38C", "#8DB4EE", "#C4
 // pour rester lisible sur fond blanc (--data-strength vaut 100 % en sombre, moins en clair)
 export const tone = (color) => `color-mix(in srgb, ${color} var(--data-strength), var(--ink))`;
 
-// Contenu du document Firestore d'un utilisateur
+// Contenu du document Firestore d'un utilisateur.
+// `hiddenSources` (identifiants des comptes de base masqués) n'est pas ici exprès :
+// il est fixé par l'écran d'accueil, et son absence signale des données d'avant ce réglage.
 export const EMPTY_DATA = {
   transactions: [],
   bankBalance: 0,
@@ -120,13 +127,40 @@ export const effectOn = (t, sourceId) => {
   return 0;
 };
 
-// Tous les comptes : les 4 de base, puis ceux ajoutés par l'utilisateur.
+// Un compte est "utilisé" si une opération ou un paiement récurrent passe par lui
+export const usesOfSource = (data, id) =>
+  data.transactions.filter(t => t.source === id || t.to === id).length
+  + (data.recurring || []).filter(r => r.source === id).length;
+
+// Comptes de base masqués (non cochés à l'accueil, ou retirés dans "Mes comptes").
+// Anciennes données sans ce réglage : on masque ceux à 0 qui n'ont jamais servi.
+export const hiddenSourceIdsOf = (data) =>
+  Array.isArray(data.hiddenSources)
+    ? data.hiddenSources
+    : SOURCES.filter(s => !data[s.field] && usesOfSource(data, s.id) === 0).map(s => s.id);
+
+// Comptes affichés : les comptes de base non masqués, puis ceux ajoutés par l'utilisateur.
 // `start` = solde de départ (dans un champ du document pour les comptes de base,
-// dans l'objet lui-même pour les comptes ajoutés)
-export const allSourcesOf = (data) => [
-  ...SOURCES.map(s => ({ ...s, start: data[s.field] || 0 })),
-  ...(data.customSources || []).map(s => ({ ...s, start: s.start || 0, custom: true })),
-];
+// dans l'objet lui-même pour les comptes ajoutés).
+// Un compte masqué est toujours à 0 et sans opération : l'ignorer ne change aucun total.
+export const allSourcesOf = (data) => {
+  const hidden = hiddenSourceIdsOf(data);
+  return [
+    ...SOURCES.filter(s => !hidden.includes(s.id)).map(s => ({ ...s, start: data[s.field] || 0 })),
+    ...(data.customSources || []).map(s => ({ ...s, start: s.start || 0, custom: true })),
+  ];
+};
+
+// Masquer un compte de base (son solde de départ repasse à 0) ou le réafficher avec un solde
+export const hideSourceChanges = (data, id) => {
+  const base = SOURCES.find(s => s.id === id);
+  return { hiddenSources: [...hiddenSourceIdsOf(data), id], [base.field]: 0 };
+};
+
+export const showSourceChanges = (data, id, start) => {
+  const base = SOURCES.find(s => s.id === id);
+  return { hiddenSources: hiddenSourceIdsOf(data).filter(x => x !== id), [base.field]: start };
+};
 
 // Solde actuel de chaque compte = solde de départ + effet de toutes les transactions
 export const sourceBalancesOf = (data) =>

@@ -1,18 +1,44 @@
-// Accueil (première connexion ou après une remise à zéro) : soldes de départ puis catégories perso
+// Accueil (première connexion ou après une remise à zéro) : comptes utilisés puis catégories perso
 import { useState } from "react";
-import { IconX, IconPlus } from "@tabler/icons-react";
-import { SOURCES, formatCurrency, tone } from "../lib/finance.js";
+import { IconX, IconPlus, IconCheck } from "@tabler/icons-react";
+import { SOURCES, SUGGESTED_SOURCES, formatCurrency, tone } from "../lib/finance.js";
 import { Icon, CUSTOM_ICONS } from "../lib/icons.jsx";
 import { Sheet, MoneyInput } from "./ui.jsx";
 
 const FIRST_ICON = Object.keys(CUSTOM_ICONS)[0];
 
+// Comptes proposés, dans l'ordre d'affichage. Seules les espèces sont cochées d'avance.
+const CHOICES = [
+  ...["cash", "bank", "mvola", "orange"].map(id => ({ key: id, base: SOURCES.find(s => s.id === id) })),
+  ...SUGGESTED_SOURCES.map(s => ({ key: s.label, suggested: s })),
+];
+const OTHER_COLOR = "#7CCBC4";
+
 export default function WelcomeModal({ customCategories, onAddCategory, onDeleteCategory, onComplete }) {
   const [step, setStep] = useState(1);
-  const [balances, setBalances] = useState(() => Object.fromEntries(SOURCES.map(s => [s.id, ""])));
+  // { clé: montant saisi } pour chaque compte coché
+  const [picked, setPicked] = useState({ cash: "" });
+  const [other, setOther] = useState(null); // null = pas d'autre compte, sinon { label, amount }
+  const [error, setError] = useState("");
   const [newCategory, setNewCategory] = useState({ label: "", icon: FIRST_ICON });
 
-  const total = SOURCES.reduce((sum, s) => sum + (parseInt(balances[s.id]) || 0), 0);
+  const total = Object.values(picked).reduce((sum, v) => sum + (parseInt(v) || 0), 0) + (parseInt(other?.amount) || 0);
+
+  const toggle = (key) => {
+    setPicked(p => {
+      const next = { ...p };
+      if (key in next) delete next[key];
+      else next[key] = "";
+      return next;
+    });
+    setError("");
+  };
+
+  const goToCategories = () => {
+    if (Object.keys(picked).length === 0 && !other) return setError("Coche au moins un compte.");
+    if (other && !other.label.trim()) return setError("Donne un nom à ton autre compte.");
+    setStep(2);
+  };
 
   const addCategory = (e) => {
     e.preventDefault();
@@ -22,27 +48,74 @@ export default function WelcomeModal({ customCategories, onAddCategory, onDelete
   };
 
   const finish = () => {
-    const fields = {};
-    SOURCES.forEach(s => { fields[s.field] = parseInt(balances[s.id]) || 0; });
-    onComplete(fields);
+    // Comptes de base : solde saisi, et masqués s'ils ne sont pas cochés
+    const fields = { hiddenSources: SOURCES.filter(s => !(s.id in picked)).map(s => s.id) };
+    SOURCES.forEach(s => { fields[s.field] = parseInt(picked[s.id]) || 0; });
+    // Comptes suggérés cochés et "autre compte" : créés comme comptes ajoutés
+    const newSources = SUGGESTED_SOURCES
+      .filter(s => s.label in picked)
+      .map(s => ({ label: s.label, icon: s.icon, color: s.color, start: parseInt(picked[s.label]) || 0 }));
+    if (other) newSources.push({ label: other.label.trim(), icon: "card", color: OTHER_COLOR, start: parseInt(other.amount) || 0 });
+    onComplete({ fields, newSources });
   };
 
   if (step === 1) {
     return (
       <Sheet title="Bienvenue">
         <div className="stack">
-          <p className="sentence">Pour commencer, combien as-tu aujourd'hui sur chaque compte ? Laisse vide ceux que tu n'utilises pas.</p>
-          {SOURCES.map(s => (
-            <div key={s.id} className="field">
-              <label className="field-label" htmlFor={"welcome-" + s.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ color: tone(s.color), display: "grid" }}><Icon item={s} size={19} /></span>
-                <span style={{ color: "var(--ink)" }}>{s.label}</span>
-              </label>
-              <MoneyInput id={"welcome-" + s.id} value={balances[s.id]} onChange={v => setBalances(b => ({ ...b, [s.id]: v }))} />
+          <p className="sentence">Quels comptes utilises-tu ? Coche-les et indique ce qu'il y a dessus aujourd'hui. Tu pourras en ajouter d'autres plus tard.</p>
+
+          {CHOICES.map(({ key, base, suggested }) => {
+            const item = base || suggested;
+            const checked = key in picked;
+            return (
+              <div key={key} className="stack" style={{ gap: 8 }}>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked}
+                  className={`choice ${checked ? "selected" : ""}`}
+                  style={{ "--c": item.color, padding: "12px 14px" }}
+                  onClick={() => toggle(key)}
+                >
+                  <span className="choice-icon"><Icon item={item} size={22} /></span>
+                  <span className="choice-title" style={{ flex: 1 }}>{item.label}</span>
+                  <span className={`check-box ${checked ? "on" : ""}`}>{checked && <IconCheck size={15} stroke={3} />}</span>
+                </button>
+                {checked && (
+                  <MoneyInput id={"welcome-" + key} value={picked[key]} onChange={v => setPicked(p => ({ ...p, [key]: v }))} />
+                )}
+              </div>
+            );
+          })}
+
+          {other ? (
+            <div className="box stack" style={{ padding: 14, gap: 8 }}>
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <span style={{ color: tone(OTHER_COLOR), display: "grid" }}><Icon name="card" size={22} /></span>
+                <input
+                  className="input"
+                  aria-label="Nom de l'autre compte"
+                  value={other.label}
+                  onChange={e => { setOther(o => ({ ...o, label: e.target.value })); setError(""); }}
+                  placeholder="Carte virtuelle, tirelire…"
+                  autoComplete="off"
+                />
+                <button type="button" className="icon-btn" aria-label="Retirer cet autre compte" onClick={() => setOther(null)}>
+                  <IconX size={18} />
+                </button>
+              </div>
+              <MoneyInput id="welcome-other" value={other.amount} onChange={v => setOther(o => ({ ...o, amount: v }))} />
             </div>
-          ))}
+          ) : (
+            <button type="button" className="link" style={{ alignSelf: "flex-start" }} onClick={() => setOther({ label: "", amount: "" })}>
+              <IconPlus size={16} /> Autre compte (carte virtuelle, tirelire…)
+            </button>
+          )}
+
+          {error && <p className="neg small" role="alert">{error}</p>}
           <p className="sentence">Ça fait <strong className="accent-text">{formatCurrency(total)}</strong> en tout.</p>
-          <button className="btn btn-primary btn-block" onClick={() => setStep(2)}>Continuer</button>
+          <button className="btn btn-primary btn-block" onClick={goToCategories}>Continuer</button>
         </div>
       </Sheet>
     );

@@ -7,7 +7,7 @@ import { IconHome, IconList, IconPlus, IconUsers, IconSettings, IconSun, IconMoo
 import { db, auth } from "./firebaseConfig.js";
 import {
   DEFAULT_CATEGORIES, CATEGORY_COLORS, EMPTY_DATA,
-  sourceBalancesOf, startBalanceChanges, applyRecurring, monthOf, todayMG, toCSV, downloadFile,
+  sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyRecurring, monthOf, todayMG, toCSV, downloadFile,
 } from "./lib/finance.js";
 import { resolveTheme } from "./lib/appearance.js";
 import DashboardView from "./components/DashboardView.jsx";
@@ -19,6 +19,7 @@ import AccountsSheet from "./components/AccountsSheet.jsx";
 import BudgetsSheet from "./components/BudgetsSheet.jsx";
 import RecurringSheet from "./components/RecurringSheet.jsx";
 import WelcomeModal from "./components/WelcomeModal.jsx";
+import ColorButton from "./components/ColorButton.jsx";
 import { Sheet, Field, ConfirmDialog } from "./components/ui.jsx";
 
 const TABS = [
@@ -133,7 +134,17 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
 
   /* ---------- Opérations ---------- */
 
+  // Renvoie un message d'erreur si l'opération est refusée (affiché dans le formulaire)
   const submitTransaction = (tx, { repeat }) => {
+    const exists = data.transactions.some(t => t.id === tx.id);
+    const replaced = exists
+      ? data.transactions.map(t => (t.id === tx.id ? tx : t))
+      : [tx, ...data.transactions];
+
+    // Refuser si un compte passe sous zéro
+    const overdrawn = overdrawnAccounts(data, replaced);
+    if (overdrawn.length > 0) return overdrawnMessage(overdrawn);
+
     let recurring = data.recurring;
     if (repeat) {
       const model = {
@@ -149,7 +160,6 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
       recurring = [...recurring, model];
       tx = { ...tx, recurringId: model.id };
     }
-    const exists = data.transactions.some(t => t.id === tx.id);
     const transactions = exists
       ? data.transactions.map(t => (t.id === tx.id ? tx : t))
       : [tx, ...data.transactions];
@@ -161,8 +171,15 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
   };
 
   const deleteTransaction = () => {
-    update({ transactions: data.transactions.filter(t => t.id !== txToDelete.id) });
+    const transactions = data.transactions.filter(t => t.id !== txToDelete.id);
+    // Supprimer un revenu peut aussi faire passer un compte sous zéro
+    const overdrawn = overdrawnAccounts(data, transactions);
     setTxToDelete(null);
+    if (overdrawn.length > 0) {
+      showToast(overdrawnMessage(overdrawn, { deleting: true }), "error");
+      return;
+    }
+    update({ transactions });
     setTxForm(null);
     showToast("Opération supprimée.");
   };
@@ -249,6 +266,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {!online && <span className="badge"><IconCloudOff size={14} /> Hors ligne</span>}
           {online && pendingSaves > 0 && <span className="badge"><IconCloudUpload size={14} /> Envoi…</span>}
+          <ColorButton accent={appearance.accent} onChange={accent => onAppearanceChange({ accent })} />
           <button className="icon-btn" onClick={toggleTheme} aria-label={isLight ? "Passer en thème sombre" : "Passer en thème clair"}>
             {isLight ? <IconMoon size={21} /> : <IconSun size={21} />}
           </button>

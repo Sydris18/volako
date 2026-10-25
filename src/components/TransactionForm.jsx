@@ -75,7 +75,9 @@ export default function TransactionForm({ transaction, sources, categories, onSu
     }
     if (transaction?.recurringId) tx.recurringId = transaction.recurringId;
 
-    onSubmit(tx, { repeat: form.repeat && !isTransfer });
+    // Le parent renvoie un message si l'opération est refusée (solde insuffisant)
+    const refusal = onSubmit(tx, { repeat: form.repeat && !isTransfer });
+    if (refusal) setError(refusal);
   };
 
   const visibleCategories = categories.filter(c =>

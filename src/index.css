@@ -940,3 +940,35 @@ button {
 .account-tile .tx-icon {
   color: color-mix(in srgb, var(--c) var(--data-strength), var(--ink));
 }
+
+/* ---------- Choix de couleur dans l'en-tête ---------- */
+
+.color-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--line);
+}
+
+.popover-catcher {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+}
+
+.color-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 9600;
+  display: grid;
+  grid-template-columns: repeat(3, 34px);
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  animation: fadeIn 0.15s ease;
+}

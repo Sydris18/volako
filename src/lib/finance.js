@@ -135,6 +135,25 @@ export const sourceBalancesOf = (data) =>
     current: s.start + data.transactions.reduce((sum, t) => sum + effectOn(t, s.id), 0),
   }));
 
+// Comptes qui passeraient sous zéro si on remplaçait les opérations par `newTransactions`.
+// Un compte déjà négatif n'est signalé que si l'opération l'enfonce encore plus.
+// Renvoie [{ label, after }] (vide si tout va bien).
+export const overdrawnAccounts = (data, newTransactions) => {
+  const before = sourceBalancesOf(data);
+  const after = sourceBalancesOf({ ...data, transactions: newTransactions });
+  return after
+    .filter((s, i) => s.current < 0 && s.current < before[i].current)
+    .map(s => ({ label: s.label, after: s.current }));
+};
+
+// Phrase expliquant pourquoi l'opération (ou la suppression) est refusée
+export const overdrawnMessage = (accounts, { deleting = false } = {}) => {
+  const list = accounts.map(a => `${a.label} passerait à ${formatCurrency(a.after)}`).join(", ");
+  return deleting
+    ? `Suppression impossible : ${list}.`
+    : `Pas assez d'argent : ${list}. Choisis un autre compte ou un montant plus petit.`;
+};
+
 // Changements à enregistrer pour fixer le solde de départ d'un compte
 // (champ du document pour un compte de base, entrée de customSources pour un compte ajouté)
 export const startBalanceChanges = (data, changes) => {

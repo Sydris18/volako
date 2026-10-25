@@ -1,0 +1,149 @@
+// Formulaire d'ajout / modification : dépense, revenu ou transfert entre deux comptes.
+// Le montant vient en premier : c'est ce qu'on a en tête au moment de payer.
+import { useState } from "react";
+import { IconArrowUpRight, IconArrowDownLeft, IconArrowsLeftRight, IconTrash } from "@tabler/icons-react";
+import { todayMG } from "../lib/finance.js";
+import { Sheet, Field, AmountField, MoneyInput, Segmented, SourcePicker, CategoryPicker } from "./ui.jsx";
+
+const TYPES = [
+  { id: "expense", label: "Dépense", icon: <IconArrowUpRight size={17} /> },
+  { id: "income", label: "Revenu", icon: <IconArrowDownLeft size={17} /> },
+  { id: "transfer", label: "Transfert", icon: <IconArrowsLeftRight size={17} /> },
+];
+
+const SOURCE_LABEL = { expense: "Payé avec", income: "Reçu sur", transfer: "Depuis" };
+
+// Valeurs du formulaire à partir d'une opération existante (ou des valeurs par défaut)
+const initialForm = (tx) => ({
+  type: tx?.type || "expense",
+  label: tx?.label || "",
+  amount: tx ? String(tx.amount) : "",
+  category: tx?.category || "food",
+  date: tx?.date || todayMG(),
+  source: tx?.source || "cash",
+  to: tx?.to || "bank",
+  fee: tx?.fee ? String(tx.fee) : "",
+  repeat: false,
+});
+
+export default function TransactionForm({ transaction, sources, categories, onSubmit, onDelete, onClose }) {
+  const [form, setForm] = useState(() => initialForm(transaction));
+  const sourceLabel = (id) => sources.find(s => s.id === id)?.label;
+  const otherSource = (id) => sources.find(s => s.id !== id).id;
+  const [error, setError] = useState("");
+  const set = (field, value) => {
+    setForm(f => ({ ...f, [field]: value }));
+    setError("");
+  };
+
+  const isTransfer = form.type === "transfer";
+  const isEdit = Boolean(transaction);
+
+  const changeType = (type) => {
+    setForm(f => ({
+      ...f,
+      type,
+      category: type === "income" ? "income" : (f.category === "income" ? "food" : f.category),
+      to: f.to === f.source ? otherSource(f.source) : f.to, // un transfert va vers un autre compte
+    }));
+    setError("");
+  };
+
+  const changeSource = (source) => {
+    setForm(f => ({ ...f, source, to: f.to === source ? otherSource(source) : f.to }));
+  };
+
+  const submit = (e) => {
+    e.preventDefault();
+    const amount = parseInt(form.amount);
+    if (!amount) return setError("Indique le montant.");
+    if (!isTransfer && !form.label.trim()) return setError("Donne un nom à l'opération, par exemple « Courses ».");
+
+    const tx = {
+      id: transaction?.id ?? Date.now(),
+      type: form.type,
+      label: form.label.trim() || `Transfert ${sourceLabel(form.source)} vers ${sourceLabel(form.to)}`,
+      amount,
+      date: form.date,
+      source: form.source,
+    };
+    if (isTransfer) {
+      tx.to = form.to;
+      tx.fee = parseInt(form.fee) || 0;
+    } else {
+      tx.category = form.category;
+    }
+    if (transaction?.recurringId) tx.recurringId = transaction.recurringId;
+
+    onSubmit(tx, { repeat: form.repeat && !isTransfer });
+  };
+
+  const visibleCategories = categories.filter(c =>
+    form.type === "income" ? c.id === "income" || c.id === "other" : c.id !== "income"
+  );
+  const submitLabel = isEdit
+    ? "Enregistrer"
+    : { expense: "Ajouter la dépense", income: "Ajouter le revenu", transfer: "Ajouter le transfert" }[form.type];
+
+  return (
+    <Sheet title={isEdit ? "Modifier l'opération" : "Nouvelle opération"} onClose={onClose}>
+      <form onSubmit={submit} className="stack" noValidate>
+        <Segmented label="Type d'opération" options={TYPES} value={form.type} onChange={changeType} />
+
+        <AmountField value={form.amount} onChange={v => set("amount", v)} autoFocus={!isEdit} />
+
+        <Field label={isTransfer ? "Libellé (facultatif)" : "C'était quoi ?"} htmlFor="tx-label">
+          <input
+            id="tx-label"
+            className="input"
+            value={form.label}
+            onChange={e => set("label", e.target.value)}
+            placeholder={isTransfer ? "Retrait MVola" : form.type === "income" ? "Salaire" : "Courses, taxi-be, Jirama…"}
+            autoComplete="off"
+          />
+        </Field>
+
+        {!isTransfer && (
+          <Field label="Catégorie">
+            <CategoryPicker categories={visibleCategories} value={form.category} onChange={v => set("category", v)} />
+          </Field>
+        )}
+
+        <Field label={SOURCE_LABEL[form.type]}>
+          <SourcePicker sources={sources} value={form.source} onChange={changeSource} />
+        </Field>
+
+        {isTransfer && (
+          <>
+            <Field label="Vers">
+              <SourcePicker sources={sources} value={form.to} onChange={v => set("to", v)} disabled={form.source} />
+            </Field>
+            <Field label="Frais (facultatif)" htmlFor="tx-fee" hint={`Retirés de ${sourceLabel(form.source)} et comptés comme une dépense.`}>
+              <MoneyInput id="tx-fee" value={form.fee} onChange={v => set("fee", v)} />
+            </Field>
+          </>
+        )}
+
+        <Field label="Date" htmlFor="tx-date">
+          <input id="tx-date" className="input" type="date" value={form.date} onChange={e => set("date", e.target.value)} />
+        </Field>
+
+        {!isTransfer && !isEdit && (
+          <label className="check">
+            <input type="checkbox" checked={form.repeat} onChange={e => set("repeat", e.target.checked)} />
+            Revient chaque mois (loyer, salaire…)
+          </label>
+        )}
+
+        {error && <p className="neg small" role="alert">{error}</p>}
+
+        <button type="submit" className="btn btn-primary btn-block">{submitLabel}</button>
+        {isEdit && (
+          <button type="button" className="btn btn-danger btn-block" onClick={() => onDelete(transaction)}>
+            <IconTrash size={18} /> Supprimer l'opération
+          </button>
+        )}
+      </form>
+    </Sheet>
+  );
+}

@@ -1,0 +1,85 @@
+// Onglet "Plus" : apparence, réglages, export et compte
+import {
+  IconCheck, IconWallet, IconTarget, IconRepeat, IconFileSpreadsheet, IconDownload,
+  IconRotateClockwise, IconLogout, IconChevronRight,
+} from "@tabler/icons-react";
+import { ACCENTS, THEMES } from "../lib/appearance.js";
+import { Segmented } from "./ui.jsx";
+
+export default function MoreView({ email, recurringCount, budgetCount, appearance, onAppearanceChange, onOpen, onExportCSV, onExportJSON, onReset, onLogout }) {
+  const groups = [
+    {
+      title: "Ton argent",
+      rows: [
+        { icon: IconWallet, label: "Mes comptes", detail: "Corriger un solde", action: () => onOpen("accounts") },
+        { icon: IconTarget, label: "Budgets du mois", detail: budgetCount ? `${budgetCount} en cours` : "", action: () => onOpen("budgets") },
+        { icon: IconRepeat, label: "Chaque mois", detail: recurringCount ? String(recurringCount) : "", action: () => onOpen("recurring") },
+      ],
+    },
+    {
+      title: "Tes données",
+      rows: [
+        { icon: IconFileSpreadsheet, label: "Exporter pour Excel", detail: "CSV", action: onExportCSV },
+        { icon: IconDownload, label: "Télécharger une sauvegarde", detail: "JSON", action: onExportJSON },
+      ],
+    },
+    {
+      title: "Compte",
+      rows: [
+        { icon: IconRotateClockwise, label: "Tout effacer et recommencer", danger: true, action: onReset },
+        { icon: IconLogout, label: "Se déconnecter", danger: true, action: onLogout },
+      ],
+    },
+  ];
+
+  return (
+    <div className="screen">
+      <section>
+        <h2 className="section-title" style={{ marginBottom: 10 }}>Apparence</h2>
+        <div className="box" style={{ padding: 16 }}>
+          <div className="field-label" style={{ marginBottom: 8 }}>Thème</div>
+          <Segmented label="Thème" options={THEMES} value={appearance.theme} onChange={theme => onAppearanceChange({ theme })} />
+          <p className="hint" style={{ marginTop: 6 }}>« Auto » suit le réglage de ton téléphone.</p>
+
+          <div className="field-label" style={{ margin: "16px 0 10px" }}>Couleur</div>
+          <div role="radiogroup" aria-label="Couleur" style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+            {ACCENTS.map(a => (
+              <button
+                key={a.id}
+                type="button"
+                role="radio"
+                aria-checked={appearance.accent === a.id}
+                aria-label={a.label}
+                title={a.label}
+                className={`swatch ${appearance.accent === a.id ? "selected" : ""}`}
+                style={{ "--c": a.color }}
+                onClick={() => onAppearanceChange({ accent: a.id })}
+              >
+                {appearance.accent === a.id && <IconCheck size={20} stroke={3} />}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {groups.map(g => (
+        <section key={g.title} className="section">
+          <h2 className="section-title" style={{ marginBottom: 10 }}>{g.title}</h2>
+          <div className="box" style={{ padding: "0 16px" }}>
+            {g.rows.map(r => (
+              <button key={r.label} type="button" className="tx" onClick={r.action}>
+                <span className="tx-icon" style={{ "--c": r.danger ? "var(--expense)" : "var(--accent)" }}>
+                  <r.icon size={19} />
+                </span>
+                <span className="tx-main tx-title" style={r.danger ? { color: "var(--expense)" } : undefined}>{r.label}</span>
+                {r.detail && <span className="small muted">{r.detail}</span>}
+                {!r.danger && <IconChevronRight size={18} style={{ color: "var(--ink-4)", flexShrink: 0 }} />}
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+      {email && <p className="hint" style={{ textAlign: "center", marginTop: 24 }}>Connecté avec {email}</p>}
+    </div>
+  );
+}

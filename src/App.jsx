@@ -1,12 +1,15 @@
 import { useState, useEffect } from "react";
 import { auth } from "./firebaseConfig.js";
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "firebase/auth";
+import { useAppearance } from "./lib/appearance.js";
 import ExpenseTracker from "./ExpenseTracker.jsx";
 
 // Emails Firebase (réinitialisation du mot de passe) en français
 auth.languageCode = "fr";
 
 function App() {
+  // Thème et couleur : appliqués à toute l'appli, y compris l'écran de connexion
+  const [appearance, setAppearance] = useAppearance();
   const [user, setUser] = useState(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,7 +33,7 @@ function App() {
     try {
       await signInWithEmailAndPassword(auth, email, password);
     } catch (err) {
-      setError("Email ou mot de passe incorrect");
+      setError("Email ou mot de passe incorrect. Vérifie-les, ou utilise « Mot de passe oublié ? ».");
     }
   };
 
@@ -43,8 +46,8 @@ function App() {
       setResetSent(true);
     } catch (err) {
       setError(err.code === "auth/invalid-email"
-        ? "Adresse email invalide"
-        : "Impossible d'envoyer l'email, réessayez plus tard");
+        ? "Cette adresse email n'est pas valide."
+        : "L'email n'est pas parti. Réessaie dans un moment.");
     }
     setSending(false);
   };
@@ -60,97 +63,60 @@ function App() {
   };
 
   if (loading) {
-    return (
-      <div style={{
-        minHeight: "100vh",
-        background: "#0D0D14",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        color: "#E8E8F0",
-        fontFamily: "Sora, sans-serif"
-      }}>
-        <div style={{ fontSize: 14, color: "#606080" }}>Chargement...</div>
-      </div>
-    );
+    return <div className="empty" style={{ minHeight: "100dvh", justifyContent: "center" }}>Chargement…</div>;
   }
 
   if (!user) {
+    const isLogin = mode === "login";
     return (
-      <div style={{
-        minHeight: "100vh",
-        background: "#0D0D14",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontFamily: "Sora, sans-serif",
-        padding: 20
-      }}>
-        <div style={{ width: "100%", maxWidth: 360 }}>
-          <div style={{ textAlign: "center", marginBottom: 32 }}>
-            <div style={{ fontSize: 48, marginBottom: 12 }}>{mode === "login" ? "💰" : "🔑"}</div>
-            <h1 style={{ color: "#E8E8F0", fontSize: 24, fontWeight: 700, marginBottom: 8 }}>
-              {mode === "login" ? "Suivi des Dépenses" : "Mot de passe oublié"}
-            </h1>
-            <p style={{ color: "#606080", fontSize: 13 }}>
-              {mode === "login"
-                ? "Connectez-vous pour accéder à votre espace"
-                : "Entrez votre email, nous vous enverrons un lien pour choisir un nouveau mot de passe"}
-            </p>
-          </div>
-
-          {mode === "forgot" && resetSent ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div style={{ background: "#5AE89B15", border: "1px solid #5AE89B40", borderRadius: 10, padding: 14, color: "#5AE89B", fontSize: 13, lineHeight: 1.5, textAlign: "center" }}>
-                Si un compte existe pour <strong>{email}</strong>, un email de réinitialisation vient d'être envoyé. Pensez à regarder dans les spams.
-              </div>
-              <button type="button" className="btn btn-primary" onClick={() => switchMode("login")}>
-                Retour à la connexion
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={mode === "login" ? handleLogin : handleForgot} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div>
-                <label htmlFor="email" style={{ fontSize: 12, color: "#606080", fontWeight: 600, display: "block", marginBottom: 6 }}>EMAIL</label>
-                <input
-                  id="email"
-                  className="input"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-              {mode === "login" && (
-                <div>
-                  <label htmlFor="password" style={{ fontSize: 12, color: "#606080", fontWeight: 600, display: "block", marginBottom: 6 }}>MOT DE PASSE</label>
-                  <input
-                    id="password"
-                    className="input"
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                </div>
-              )}
-              {error && <div style={{ color: "#E85A5A", fontSize: 13, textAlign: "center", padding: "8px 0" }}>{error}</div>}
-              <button type="submit" className="btn btn-primary" disabled={sending}>
-                {mode === "login" ? "Se connecter" : (sending ? "Envoi..." : "Envoyer le lien")}
-              </button>
-              <button type="button" className="link-btn" onClick={() => switchMode(mode === "login" ? "forgot" : "login")}>
-                {mode === "login" ? "Mot de passe oublié ?" : "← Retour à la connexion"}
-              </button>
-            </form>
-          )}
+      <div className="login">
+        <div className="login-top">
+          <p className="greeting">{isLogin ? "Salama !" : "Pas de souci."}</p>
+          <h1 className="headline" style={{ fontSize: 30, marginTop: 4 }}>
+            {isLogin ? "Ton carnet de dépenses" : "Mot de passe oublié"}
+          </h1>
+          <p className="sentence" style={{ marginTop: 8 }}>
+            {isLogin
+              ? "Banque, espèces, MVola et Orange Money, au même endroit."
+              : "Donne ton email : tu recevras un lien pour choisir un nouveau mot de passe."}
+          </p>
         </div>
+
+        {!isLogin && resetSent ? (
+          <div className="stack">
+            <p className="sentence">
+              Si un compte existe pour <strong>{email}</strong>, le lien vient de partir. Regarde aussi dans les spams.
+            </p>
+            <button type="button" className="btn btn-primary btn-block" onClick={() => switchMode("login")}>
+              Revenir à la connexion
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={isLogin ? handleLogin : handleForgot} className="stack">
+            <div className="field">
+              <label className="field-label" htmlFor="email">Email</label>
+              <input id="email" className="input" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            </div>
+            {isLogin && (
+              <div className="field">
+                <label className="field-label" htmlFor="password">Mot de passe</label>
+                <input id="password" className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              </div>
+            )}
+            {error && <p className="neg small" role="alert">{error}</p>}
+            <button type="submit" className="btn btn-primary btn-block" disabled={sending}>
+              {isLogin ? "Se connecter" : (sending ? "Envoi du lien…" : "Recevoir le lien")}
+            </button>
+            <button type="button" className="link" style={{ alignSelf: "center" }} onClick={() => switchMode(isLogin ? "forgot" : "login")}>
+              {isLogin ? "Mot de passe oublié ?" : "Revenir à la connexion"}
+            </button>
+          </form>
+        )}
       </div>
     );
   }
 
-  return <ExpenseTracker userId={user.uid} onLogout={handleLogout} />;
+  return <ExpenseTracker userId={user.uid} onLogout={handleLogout} appearance={appearance} onAppearanceChange={setAppearance} />;
 }
 
 export default App;

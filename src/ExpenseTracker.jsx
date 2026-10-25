@@ -14,7 +14,27 @@ const DEFAULT_CATEGORIES = [
   { id: "other", label: "Autre", emoji: "📦", color: "#A0A0B0" },
 ];
 
-const CATEGORY_COLORS = ["#E8845A", "#5A9BE8", "#8A5AE8", "#5AE89B", "#E8D45A", "#E85A9B", "#5AE8D4", "#A0A0B0", "#E87AA0", "#5AE8C0", "#B85AE8", "#E8B05A"];
+// Où est l'argent : chaque source a son solde de départ dans Firestore (champ `field`)
+const SOURCES = [
+  { id: "bank", label: "Banque", emoji: "🏦", color: "#5A9BE8", field: "bankBalance" },
+  { id: "cash", label: "Espèce", emoji: "💵", color: "#5AE8D4", field: "cashBalance" },
+  { id: "mvola", label: "MVola", emoji: "📱", color: "#E8C547", field: "mvolaBalance" },
+  { id: "orange", label: "Orange Money", emoji: "🟠", color: "#FF8A3D", field: "orangeMoneyBalance" },
+];
+
+const EMPTY_DATA = {
+  transactions: [],
+  bankBalance: 0,
+  cashBalance: 0,
+  mvolaBalance: 0,
+  orangeMoneyBalance: 0,
+  isFirstLogin: true,
+  customCategories: [],
+};
+
+const EMPTY_WELCOME = { bank: "", cash: "", mvola: "", orange: "" };
+
+const CATEGORY_COLORS =["#E8845A", "#5A9BE8", "#8A5AE8", "#5AE89B", "#E8D45A", "#E85A9B", "#5AE8D4", "#A0A0B0", "#E87AA0", "#5AE8C0", "#B85AE8", "#E8B05A"];
 
 const formatCurrency = (n) =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency: "MGA", maximumFractionDigits: 0 }).format(n);
@@ -26,7 +46,7 @@ const formatDate = (d) =>
   new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short" }).format(new Date(d));
 
 export default function ExpenseTracker({ userId, onLogout }) {
-  const [data, setData] = useState({ transactions: [], bankBalance: 0, cashBalance: 0, isFirstLogin: true, customCategories: [] });
+  const [data, setData] = useState(EMPTY_DATA);
   const [editingTx, setEditingTx] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [view, setView] = useState("dashboard");
@@ -44,28 +64,29 @@ export default function ExpenseTracker({ userId, onLogout }) {
   const [saving, setSaving] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
   const [welcomeStep, setWelcomeStep] = useState(1);
-  const [welcomeData, setWelcomeData] = useState({ bankBalance: "", cash: "" });
+  const [welcomeData, setWelcomeData] = useState(EMPTY_WELCOME);
   const [newCategory, setNewCategory] = useState({ label: "", emoji: "📦" });
   const [showResetModal, setShowResetModal] = useState(false);
   const [resetPassword, setResetPassword] = useState("");
   const [resetError, setResetError] = useState("");
 
-  const { transactions, bankBalance, cashBalance, isFirstLogin, customCategories } = data;
+  const { transactions, customCategories } = data;
 
-  const totalCapital = bankBalance + cashBalance;
   const allCategories = [...DEFAULT_CATEGORIES, ...customCategories];
 
-  const totalExpenses = transactions.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
-  const totalIncome = transactions.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
-  const bankTransactions = transactions.filter(t => t.source === "bank");
-  const cashTransactions = transactions.filter(t => t.source === "cash");
-  const bankIncome = bankTransactions.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
-  const bankExpenses = bankTransactions.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
-  const cashIncome = cashTransactions.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
-  const cashExpenses = cashTransactions.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
-  const currentBank = bankBalance + bankIncome - bankExpenses;
-  const currentCash = cashBalance + cashIncome - cashExpenses;
-  const currentCapital = currentBank + currentCash;
+  const sumOf = (txs, type) => txs.filter(t => t.type === type).reduce((s, t) => s + t.amount, 0);
+
+  const totalExpenses = sumOf(transactions, "expense");
+  const totalIncome = sumOf(transactions, "income");
+
+  // Solde actuel de chaque source = solde de départ + revenus - dépenses
+  const sourceBalances = SOURCES.map(s => {
+    const txs = transactions.filter(t => t.source === s.id);
+    return { ...s, current: (data[s.field] || 0) + sumOf(txs, "income") - sumOf(txs, "expense") };
+  });
+  const currentCapital = sourceBalances.reduce((sum, s) => sum + s.current, 0);
+
+  const welcomeTotal = SOURCES.reduce((sum, s) => sum + (parseInt(welcomeData[s.id]) || 0), 0);
 
   // Charger les données depuis Firebase
   useEffect(() => {
@@ -79,6 +100,8 @@ export default function ExpenseTracker({ userId, onLogout }) {
             transactions: data.transactions || [],
             bankBalance: data.bankBalance || 0,
             cashBalance: data.cashBalance || 0,
+            mvolaBalance: data.mvolaBalance || 0,
+            orangeMoneyBalance: data.orangeMoneyBalance || 0,
             isFirstLogin: data.isFirstLogin !== false,
             customCategories: data.customCategories || []
           };
@@ -89,7 +112,7 @@ export default function ExpenseTracker({ userId, onLogout }) {
             setShowWelcome(true);
           }
         } else {
-          setDoc(userDoc, { transactions: [], bankBalance: 0, cashBalance: 0, isFirstLogin: true, customCategories: [] });
+          setDoc(userDoc, EMPTY_DATA);
         }
       },
       (error) => {
@@ -161,20 +184,16 @@ export default function ExpenseTracker({ userId, onLogout }) {
   };
 
   const completeWelcome = () => {
-    const bank = parseInt(welcomeData.bankBalance) || 0;
-    const cash = parseInt(welcomeData.cash) || 0;
-
-    const newData = {
-      ...data,
-      bankBalance: bank,
-      cashBalance: cash,
-      isFirstLogin: false
-    };
+    const newData = { ...data, isFirstLogin: false };
+    SOURCES.forEach(s => {
+      newData[s.field] = parseInt(welcomeData[s.id]) || 0;
+    });
 
     setData(newData);
     saveData(newData);
     setShowWelcome(false);
     setWelcomeStep(1);
+    setWelcomeData(EMPTY_WELCOME);
   };
 
   const resetAllData = async () => {
@@ -184,16 +203,9 @@ export default function ExpenseTracker({ userId, onLogout }) {
 
       await signInWithEmailAndPassword(auth, user.email, resetPassword);
 
-      const resetData = {
-        transactions: [],
-        bankBalance: 0,
-        cashBalance: 0,
-        isFirstLogin: true,
-        customCategories: []
-      };
-
-      setData(resetData);
-      await saveData(resetData);
+      setData(EMPTY_DATA);
+      await saveData(EMPTY_DATA);
+      setWelcomeData(EMPTY_WELCOME);
       setShowResetModal(false);
       setResetPassword("");
       setResetError("");
@@ -282,11 +294,18 @@ export default function ExpenseTracker({ userId, onLogout }) {
             <div className="ellipsis" style={{ fontSize: "clamp(24px, 8vw, 32px)", fontWeight: 700, marginTop: 6, fontFamily: "'JetBrains Mono', monospace", color: currentCapital >= 0 ? "#5AE89B" : "#E85A5A" }}>
               {formatCurrency(currentCapital)}
             </div>
-            {/* Grille 2 x 2 : Banque / Espèce puis Revenus / Dépenses */}
+            {/* Grille 2 colonnes : une case par source (Banque, Espèce, MVola, Orange Money) */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px", marginTop: 16 }}>
+              {sourceBalances.map(s => (
+                <div key={s.id} style={{ minWidth: 0 }}>
+                  <div className="ellipsis" style={{ fontSize: 11, color: "#606080" }}>{s.emoji} {s.label}</div>
+                  <div className="ellipsis" style={{ fontSize: 14, fontWeight: 600, color: s.color, fontFamily: "'JetBrains Mono', monospace" }}>{formatCurrency(s.current)}</div>
+                </div>
+              ))}
+            </div>
+            {/* Puis Revenus / Dépenses, séparés par un trait */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px", marginTop: 14, paddingTop: 14, borderTop: "1px solid #2A2A3C" }}>
               {[
-                { label: "🏦 Banque", value: formatCurrency(currentBank), color: "#5A9BE8" },
-                { label: "💵 Espèce", value: formatCurrency(currentCash), color: "#5AE8D4" },
                 { label: "Revenus", value: "+" + formatCurrency(totalIncome), color: "#5AE89B" },
                 { label: "Dépenses", value: "-" + formatCurrency(totalExpenses), color: "#E85A5A" },
               ].map(s => (
@@ -451,50 +470,34 @@ export default function ExpenseTracker({ userId, onLogout }) {
             </button>
           </div>
 
-          {/* Source Selection */}
+          {/* Source Selection : 2 x 2 (Banque, Espèce, MVola, Orange Money) */}
           <div style={{ marginBottom: 16 }}>
             <label style={{ fontSize: 11, color: "#606080", fontWeight: 600, display: "block", marginBottom: 8 }}>SOURCE</label>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button
-                className="btn"
-                onClick={() => setForm(f => ({ ...f, source: "bank" }))}
-                style={{
-                  flex: 1,
-                  padding: "12px 8px",
-                  fontSize: 12,
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: 4,
-                  background: form.source === "bank" ? "#5A9BE820" : "#1E1E30",
-                  color: form.source === "bank" ? "#5A9BE8" : "#606080",
-                  border: form.source === "bank" ? "1px solid #5A9BE840" : "1px solid transparent"
-                }}
-              >
-                <span style={{ fontSize: 18 }}>🏦</span>
-                <span style={{ fontSize: 11, fontWeight: 600 }}>Banque</span>
-                <span style={{ fontSize: 12, fontFamily: "'JetBrains Mono', monospace", fontWeight: 600 }}>{formatCurrency(currentBank)}</span>
-              </button>
-              <button
-                className="btn"
-                onClick={() => setForm(f => ({ ...f, source: "cash" }))}
-                style={{
-                  flex: 1,
-                  padding: "12px 8px",
-                  fontSize: 12,
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: 4,
-                  background: form.source === "cash" ? "#5AE8D420" : "#1E1E30",
-                  color: form.source === "cash" ? "#5AE8D4" : "#606080",
-                  border: form.source === "cash" ? "1px solid #5AE8D440" : "1px solid transparent"
-                }}
-              >
-                <span style={{ fontSize: 18 }}>💵</span>
-                <span style={{ fontSize: 11, fontWeight: 600 }}>Espèce</span>
-                <span style={{ fontSize: 12, fontFamily: "'JetBrains Mono', monospace", fontWeight: 600 }}>{formatCurrency(currentCash)}</span>
-              </button>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              {sourceBalances.map(s => {
+                const selected = form.source === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    className="btn"
+                    onClick={() => setForm(f => ({ ...f, source: s.id }))}
+                    style={{
+                      minWidth: 0,
+                      padding: "10px 8px",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      gap: 2,
+                      background: selected ? s.color + "20" : "#1E1E30",
+                      color: selected ? s.color : "#606080",
+                      border: selected ? "1px solid " + s.color + "40" : "1px solid transparent"
+                    }}
+                  >
+                    <span style={{ fontSize: 11, fontWeight: 600 }}>{s.emoji} {s.label}</span>
+                    <span className="ellipsis" style={{ maxWidth: "100%", fontSize: 12, fontFamily: "'JetBrains Mono', monospace", fontWeight: 600 }}>{formatCurrency(s.current)}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -562,6 +565,7 @@ export default function ExpenseTracker({ userId, onLogout }) {
                 <input
                   className="input"
                   type="text"
+                  inputMode="numeric"
                   value={form.amount}
                   onChange={e => {
                     const value = e.target.value.replace(/\D/g, '');
@@ -677,44 +681,34 @@ export default function ExpenseTracker({ userId, onLogout }) {
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 20 }}>
-                <div>
-                  <label style={{ fontSize: 11, color: "#606080", fontWeight: 600, display: "block", marginBottom: 6 }}>🏦 SOLDE BANCAIRE (MGA)</label>
-                  <div style={{ position: "relative" }}>
-                    <input
-                      className="input"
-                      type="text"
-                      value={welcomeData.bankBalance}
-                      onChange={e => setWelcomeData(d => ({ ...d, bankBalance: e.target.value.replace(/\D/g, '') }))}
-                      placeholder="0"
-                      style={{ width: "100%", padding: "12px 14px", fontSize: 16, fontFamily: "'JetBrains Mono', monospace", paddingRight: 70 }}
-                    />
-                    <div style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", fontSize: 12, color: "#606080", fontFamily: "'JetBrains Mono', monospace" }}>
-                      {welcomeData.bankBalance ? formatNumber(parseInt(welcomeData.bankBalance || 0)) + " MGA" : "0 MGA"}
+                {/* Un champ par source : laissez 0 si vous n'utilisez pas un compte */}
+                {SOURCES.map(s => (
+                  <div key={s.id}>
+                    <label htmlFor={"welcome-" + s.id} style={{ fontSize: 11, color: "#606080", fontWeight: 600, display: "block", marginBottom: 6 }}>
+                      {s.emoji} {s.label.toUpperCase()} (MGA)
+                    </label>
+                    <div style={{ position: "relative" }}>
+                      <input
+                        id={"welcome-" + s.id}
+                        className="input"
+                        type="text"
+                        inputMode="numeric"
+                        value={welcomeData[s.id]}
+                        onChange={e => setWelcomeData(d => ({ ...d, [s.id]: e.target.value.replace(/\D/g, '') }))}
+                        placeholder="0"
+                        style={{ width: "100%", padding: "12px 14px", fontSize: 16, fontFamily: "'JetBrains Mono', monospace", paddingRight: 70 }}
+                      />
+                      <div style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", fontSize: 12, color: "#606080", fontFamily: "'JetBrains Mono', monospace" }}>
+                        {welcomeData[s.id] ? formatNumber(parseInt(welcomeData[s.id])) + " MGA" : "0 MGA"}
+                      </div>
                     </div>
                   </div>
-                </div>
-
-                <div>
-                  <label style={{ fontSize: 11, color: "#606080", fontWeight: 600, display: "block", marginBottom: 6 }}>💵 ESPÈCE (MGA)</label>
-                  <div style={{ position: "relative" }}>
-                    <input
-                      className="input"
-                      type="text"
-                      value={welcomeData.cash}
-                      onChange={e => setWelcomeData(d => ({ ...d, cash: e.target.value.replace(/\D/g, '') }))}
-                      placeholder="0"
-                      style={{ width: "100%", padding: "12px 14px", fontSize: 16, fontFamily: "'JetBrains Mono', monospace", paddingRight: 70 }}
-                    />
-                    <div style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", fontSize: 12, color: "#606080", fontFamily: "'JetBrains Mono', monospace" }}>
-                      {welcomeData.cash ? formatNumber(parseInt(welcomeData.cash || 0)) + " MGA" : "0 MGA"}
-                    </div>
-                  </div>
-                </div>
+                ))}
 
                 <div style={{ padding: "12px", background: "#1E1E30", borderRadius: 10, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span style={{ fontSize: 12, color: "#606080" }}>Capital total</span>
                   <span style={{ fontSize: 15, fontWeight: 700, color: "#5AE89B", fontFamily: "'JetBrains Mono', monospace" }}>
-                    {formatNumber((parseInt(welcomeData.bankBalance || 0) + parseInt(welcomeData.cash || 0)))} MGA
+                    {formatNumber(welcomeTotal)} MGA
                   </span>
                 </div>
               </div>

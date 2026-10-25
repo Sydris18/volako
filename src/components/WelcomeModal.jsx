@@ -1,7 +1,7 @@
 // Accueil (première connexion ou après une remise à zéro) : comptes utilisés puis catégories perso
 import { useState } from "react";
 import { IconX, IconPlus, IconCheck } from "@tabler/icons-react";
-import { SOURCES, SUGGESTED_SOURCES, formatCurrency, tone } from "../lib/finance.js";
+import { SOURCES, SUGGESTED_SOURCES, formatCurrency } from "../lib/finance.js";
 import { Icon, CUSTOM_ICONS } from "../lib/icons.jsx";
 import { Sheet, MoneyInput } from "./ui.jsx";
 
@@ -65,49 +65,54 @@ export default function WelcomeModal({ customCategories, onAddCategory, onDelete
         <div className="stack">
           <p className="sentence">Quels comptes utilises-tu ? Coche-les et indique ce qu'il y a dessus aujourd'hui. Tu pourras en ajouter d'autres plus tard.</p>
 
-          {CHOICES.map(({ key, base, suggested }) => {
-            const item = base || suggested;
-            const checked = key in picked;
-            return (
-              <div key={key} className="stack" style={{ gap: 8 }}>
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={checked}
-                  className={`choice ${checked ? "selected" : ""}`}
-                  style={{ "--c": item.color, padding: "12px 14px" }}
-                  onClick={() => toggle(key)}
-                >
-                  <span className="choice-icon"><Icon item={item} size={22} /></span>
-                  <span className="choice-title" style={{ flex: 1 }}>{item.label}</span>
-                  <span className={`check-box ${checked ? "on" : ""}`}>{checked && <IconCheck size={15} stroke={3} />}</span>
-                </button>
-                {checked && (
-                  <MoneyInput id={"welcome-" + key} value={picked[key]} onChange={v => setPicked(p => ({ ...p, [key]: v }))} />
-                )}
-              </div>
-            );
-          })}
+          {/* Chaque compte est un bloc : la ligne à cocher et, une fois coché, son solde dans le même cadre */}
+          <div className="stack" style={{ gap: 10 }}>
+            {CHOICES.map(({ key, base, suggested }) => {
+              const item = base || suggested;
+              const checked = key in picked;
+              return (
+                <div key={key} className={`account-pick ${checked ? "on" : ""}`} style={{ "--c": item.color }}>
+                  <button type="button" role="checkbox" aria-checked={checked} className="account-pick-head" onClick={() => toggle(key)}>
+                    <span className="choice-icon"><Icon item={item} size={22} /></span>
+                    <span className="choice-title" style={{ flex: 1 }}>{item.label}</span>
+                    <span className={`check-box ${checked ? "on" : ""}`}>{checked && <IconCheck size={15} stroke={3} />}</span>
+                  </button>
+                  {checked && (
+                    <div className="account-pick-body">
+                      <label className="sr-only" htmlFor={"welcome-" + key}>Solde {item.label}</label>
+                      <MoneyInput id={"welcome-" + key} value={picked[key]} onChange={v => setPicked(p => ({ ...p, [key]: v }))} />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
 
-          {other ? (
-            <div className="box stack" style={{ padding: 14, gap: 8 }}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <span style={{ color: tone(OTHER_COLOR), display: "grid" }}><Icon name="card" size={22} /></span>
-                <input
-                  className="input"
-                  aria-label="Nom de l'autre compte"
-                  value={other.label}
-                  onChange={e => { setOther(o => ({ ...o, label: e.target.value })); setError(""); }}
-                  placeholder="Carte virtuelle, tirelire…"
-                  autoComplete="off"
-                />
-                <button type="button" className="icon-btn" aria-label="Retirer cet autre compte" onClick={() => setOther(null)}>
-                  <IconX size={18} />
-                </button>
+            {other && (
+              <div className="account-pick on" style={{ "--c": OTHER_COLOR }}>
+                <div className="account-pick-head">
+                  <span className="choice-icon"><Icon name="card" size={22} /></span>
+                  <input
+                    className="input"
+                    aria-label="Nom de l'autre compte"
+                    value={other.label}
+                    onChange={e => { setOther(o => ({ ...o, label: e.target.value })); setError(""); }}
+                    placeholder="Carte virtuelle, tirelire…"
+                    autoComplete="off"
+                    style={{ height: 42 }}
+                  />
+                  <button type="button" className="icon-btn" aria-label="Retirer cet autre compte" onClick={() => setOther(null)}>
+                    <IconX size={18} />
+                  </button>
+                </div>
+                <div className="account-pick-body">
+                  <label className="sr-only" htmlFor="welcome-other">Solde de l'autre compte</label>
+                  <MoneyInput id="welcome-other" value={other.amount} onChange={v => setOther(o => ({ ...o, amount: v }))} />
+                </div>
               </div>
-              <MoneyInput id="welcome-other" value={other.amount} onChange={v => setOther(o => ({ ...o, amount: v }))} />
-            </div>
-          ) : (
+            )}
+          </div>
+
+          {!other && (
             <button type="button" className="link" style={{ alignSelf: "flex-start" }} onClick={() => setOther({ label: "", amount: "" })}>
               <IconPlus size={16} /> Autre compte (carte virtuelle, tirelire…)
             </button>

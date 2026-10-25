@@ -972,3 +972,46 @@ button {
   border-color: var(--accent);
   background: var(--accent);
 }
+
+/* Compte à cocher (accueil) : la ligne et son champ de solde forment un seul bloc */
+.account-pick {
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.account-pick.on {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 10%, transparent);
+}
+
+.account-pick-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: none;
+  border: none;
+  text-align: left;
+}
+
+.account-pick-body {
+  padding: 0 12px 12px;
+}
+
+/* Le champ se détache du fond teinté du bloc */
+.account-pick-body .input {
+  background: var(--bg);
+}
+
+/* Texte lu par les lecteurs d'écran, invisible à l'écran */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -39,6 +39,8 @@ export default function App() {
   const [filter, setFilter] = useState("all");
   const [showCapitalModal, setShowCapitalModal] = useState(false);
   const [animKey, setAnimKey] = useState(0);
+  const [editingId, setEditingId] = useState(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
   const { transactions, capital } = data;
 
@@ -57,8 +59,36 @@ export default function App() {
     setView("dashboard");
   };
 
-  const deleteTransaction = (id) => {
-    setData(d => ({ ...d, transactions: d.transactions.filter(t => t.id !== id) }));
+  const updateTransaction = () => {
+    if (!form.label || !form.amount || isNaN(parseFloat(form.amount))) return;
+    const updated = { ...form, amount: parseFloat(form.amount) };
+    setData(d => ({ ...d, transactions: d.transactions.map(t => t.id === editingId ? { ...updated, id: t.id } : t) }));
+    setForm({ label: "", amount: "", category: "food", date: new Date().toISOString().split("T")[0], type: "expense" });
+    setEditingId(null);
+    setAnimKey(k => k + 1);
+    setView("dashboard");
+  };
+
+  const startEdit = (tx) => {
+    setForm({ label: tx.label, amount: tx.amount.toString(), category: tx.category, date: tx.date, type: tx.type });
+    setEditingId(tx.id);
+    setView("add");
+  };
+
+  const cancelEdit = () => {
+    setForm({ label: "", amount: "", category: "food", date: new Date().toISOString().split("T")[0], type: "expense" });
+    setEditingId(null);
+  };
+
+  const confirmDelete = (id) => {
+    setDeleteConfirmId(id);
+  };
+
+  const deleteTransaction = () => {
+    if (deleteConfirmId) {
+      setData(d => ({ ...d, transactions: d.transactions.filter(t => t.id !== deleteConfirmId) }));
+      setDeleteConfirmId(null);
+    }
   };
 
   const setInitialCapital = () => {
@@ -217,11 +247,12 @@ export default function App() {
                     <div style={{ fontSize: 11, color: "#606080" }}>{formatDate(tx.date)} · {cat?.label}</div>
                   </div>
                 </div>
-                <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <div style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 600, color: tx.type === "income" ? "#5AE89B" : "#E85A5A" }}>
                     {tx.type === "income" ? "+" : "-"}{formatCurrency(tx.amount)}
                   </div>
-                  <button onClick={() => deleteTransaction(tx.id)} style={{ background: "none", border: "none", cursor: "pointer", color: "#404060", fontSize: 16, padding: "4px" }}>✕</button>
+                  <button onClick={() => startEdit(tx)} style={{ background: "none", border: "none", cursor: "pointer", color: "#5A9BE8", fontSize: 16, padding: "4px" }}>✏️</button>
+                  <button onClick={() => confirmDelete(tx.id)} style={{ background: "none", border: "none", cursor: "pointer", color: "#E85A5A", fontSize: 16, padding: "4px" }}>🗑️</button>
                 </div>
               </div>
             );
@@ -239,6 +270,10 @@ export default function App() {
       {view === "add" && (
         <div style={{ padding: "0 20px 80px" }}>
           <div className="card" style={{ padding: 20 }}>
+            <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>
+              {editingId ? "✏️ Modifier la transaction" : "➕ Nouvelle transaction"}
+            </div>
+
             {/* Type toggle */}
             <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
               {[["expense", "💸 Dépense"], ["income", "💰 Revenu"]].map(([t, l]) => (
@@ -278,10 +313,18 @@ export default function App() {
                 </div>
               </div>
 
-              <button className="btn" onClick={addTransaction}
-                style={{ padding: 14, fontSize: 15, marginTop: 8, background: form.type === "expense" ? "linear-gradient(135deg, #E85A5A, #C04040)" : "linear-gradient(135deg, #5AE89B, #40C070)", color: "#0D0D14" }}>
-                {form.type === "expense" ? "➕ Ajouter la dépense" : "➕ Ajouter le revenu"}
-              </button>
+              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                {editingId && (
+                  <button className="btn" onClick={cancelEdit}
+                    style={{ flex: 1, padding: 14, fontSize: 15, background: "#1E1E30", color: "#606080" }}>
+                    Annuler
+                  </button>
+                )}
+                <button className="btn" onClick={editingId ? updateTransaction : addTransaction}
+                  style={{ flex: editingId ? 1 : undefined, padding: 14, fontSize: 15, background: form.type === "expense" ? "linear-gradient(135deg, #E85A5A, #C04040)" : "linear-gradient(135deg, #5AE89B, #40C070)", color: "#0D0D14" }}>
+                  {editingId ? "💾 Enregistrer" : (form.type === "expense" ? "➕ Ajouter la dépense" : "➕ Ajouter le revenu")}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -298,6 +341,21 @@ export default function App() {
             <div style={{ display: "flex", gap: 8 }}>
               <button className="btn" onClick={() => setShowCapitalModal(false)} style={{ flex: 1, padding: 12, background: "#1E1E30", color: "#606080", fontSize: 14 }}>Annuler</button>
               <button className="btn" onClick={setInitialCapital} style={{ flex: 1, padding: 12, background: "#5AE8D4", color: "#0D0D14", fontSize: 14 }}>Confirmer</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirmId && (
+        <div className="overlay" onClick={() => setDeleteConfirmId(null)}>
+          <div className="card" style={{ padding: 24, width: "90%", maxWidth: 340 }} onClick={e => e.stopPropagation()}>
+            <div style={{ fontSize: 40, marginBottom: 12, textAlign: "center" }}>🗑️</div>
+            <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 6, textAlign: "center" }}>Supprimer la transaction ?</div>
+            <div style={{ fontSize: 13, color: "#606080", marginBottom: 20, textAlign: "center" }}>Cette action est irréversible. Voulez-vous vraiment supprimer cette transaction ?</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="btn" onClick={() => setDeleteConfirmId(null)} style={{ flex: 1, padding: 12, background: "#1E1E30", color: "#606080", fontSize: 14 }}>Annuler</button>
+              <button className="btn" onClick={deleteTransaction} style={{ flex: 1, padding: 12, background: "#E85A5A", color: "#0D0D14", fontSize: 14 }}>OK</button>
             </div>
           </div>
         </div>

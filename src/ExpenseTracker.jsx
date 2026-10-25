@@ -28,6 +28,7 @@ const formatDate = (d) =>
 export default function ExpenseTracker({ userId, onLogout }) {
   const [data, setData] = useState({ transactions: [], bankBalance: 0, cashBalance: 0, isFirstLogin: true, customCategories: [] });
   const [editingTx, setEditingTx] = useState(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [view, setView] = useState("dashboard");
 
   const getMadagascarDate = () => {
@@ -232,6 +233,11 @@ export default function ExpenseTracker({ userId, onLogout }) {
     const newData = { ...data, transactions: data.transactions.filter(t => t.id !== id) };
     setData(newData);
     saveData(newData);
+    setDeleteConfirmId(null);
+  };
+
+  const confirmDelete = (id) => {
+    setDeleteConfirmId(id);
   };
 
   const filtered = filter === "all" ? transactions : transactions.filter(t => t.type === filter);
@@ -247,15 +253,15 @@ export default function ExpenseTracker({ userId, onLogout }) {
     <>
     {/* Main App Container */}
     <div style={{ background: "#0D0D14", minHeight: "100vh", color: "#E8E8F0" }}>
-      <div style={{ maxWidth: 600, margin: "0 auto" }}>
+      <div>
 
       {/* Header */}
-      <div style={{ padding: "20px 20px 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div>
+      <div style={{ padding: "20px 16px 0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 11, color: "#606080", textTransform: "uppercase", letterSpacing: 2, fontWeight: 600 }}>Mon Portefeuille</div>
-          <div style={{ fontSize: 22, fontWeight: 700, marginTop: 2 }}>Tableau de bord</div>
+          <div className="ellipsis" style={{ fontSize: 20, fontWeight: 700, marginTop: 2 }}>Tableau de bord</div>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
           <button className="btn" onClick={() => setShowResetModal(true)}
             style={{ background: "#1E1E30", color: "#A0A0C0", fontSize: 11, padding: "6px 12px" }}>
             Reset
@@ -268,38 +274,34 @@ export default function ExpenseTracker({ userId, onLogout }) {
       </div>
 
       {/* Capital Card */}
-      <div style={{ padding: "16px 20px" }}>
-        <div className="card" style={{ padding: "20px 24px", background: "linear-gradient(135deg, #1A1A2E 0%, #16162A 100%)", position: "relative", overflow: "hidden" }}>
+      <div style={{ padding: "16px 16px" }}>
+        <div className="card" style={{ padding: "20px", background: "linear-gradient(135deg, #1A1A2E 0%, #16162A 100%)", position: "relative", overflow: "hidden" }}>
           <div style={{ position: "absolute", top: -30, right: -30, width: 120, height: 120, borderRadius: "50%", background: "radial-gradient(circle, rgba(90,155,232,0.15) 0%, transparent 70%)", pointerEvents: "none" }} />
           <div style={{ position: "relative", zIndex: 1 }}>
             <div style={{ fontSize: 11, color: "#606080", textTransform: "uppercase", letterSpacing: 2, fontWeight: 600 }}>Capital total</div>
-            <div style={{ fontSize: 36, fontWeight: 700, marginTop: 6, fontFamily: "'JetBrains Mono', monospace", color: currentCapital >= 0 ? "#5AE89B" : "#E85A5A" }}>
+            <div className="ellipsis" style={{ fontSize: "clamp(24px, 8vw, 32px)", fontWeight: 700, marginTop: 6, fontFamily: "'JetBrains Mono', monospace", color: currentCapital >= 0 ? "#5AE89B" : "#E85A5A" }}>
               {formatCurrency(currentCapital)}
             </div>
-            <div style={{ display: "flex", gap: 24, marginTop: 12 }}>
-              <div>
-                <div style={{ fontSize: 11, color: "#606080", display: "flex", alignItems: "center", gap: 4 }}>Banque</div>
-                <div style={{ fontSize: 16, fontWeight: 600, color: "#5A9BE8", fontFamily: "'JetBrains Mono', monospace" }}>{formatCurrency(currentBank)}</div>
-              </div>
-              <div>
-                <div style={{ fontSize: 11, color: "#606080", display: "flex", alignItems: "center", gap: 4 }}>Espèce</div>
-                <div style={{ fontSize: 16, fontWeight: 600, color: "#5AE8D4", fontFamily: "'JetBrains Mono', monospace" }}>{formatCurrency(currentCash)}</div>
-              </div>
-              <div>
-                <div style={{ fontSize: 11, color: "#606080" }}>Revenus</div>
-                <div style={{ fontSize: 14, fontWeight: 600, color: "#5AE89B", fontFamily: "'JetBrains Mono', monospace" }}>+{formatCurrency(totalIncome)}</div>
-              </div>
-              <div>
-                <div style={{ fontSize: 11, color: "#606080" }}>Dépenses</div>
-                <div style={{ fontSize: 14, fontWeight: 600, color: "#E85A5A", fontFamily: "'JetBrains Mono', monospace" }}>-{formatCurrency(totalExpenses)}</div>
-              </div>
+            {/* Grille 2 x 2 : Banque / Espèce puis Revenus / Dépenses */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px", marginTop: 16 }}>
+              {[
+                { label: "🏦 Banque", value: formatCurrency(currentBank), color: "#5A9BE8" },
+                { label: "💵 Espèce", value: formatCurrency(currentCash), color: "#5AE8D4" },
+                { label: "Revenus", value: "+" + formatCurrency(totalIncome), color: "#5AE89B" },
+                { label: "Dépenses", value: "-" + formatCurrency(totalExpenses), color: "#E85A5A" },
+              ].map(s => (
+                <div key={s.label} style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 11, color: "#606080" }}>{s.label}</div>
+                  <div className="ellipsis" style={{ fontSize: 14, fontWeight: 600, color: s.color, fontFamily: "'JetBrains Mono', monospace" }}>{s.value}</div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
       </div>
 
       {/* Nav */}
-      <div style={{ display: "flex", gap: 4, padding: "0 20px 16px" }}>
+      <div style={{ display: "flex", gap: 4, padding: "0 16px 16px" }}>
         {["dashboard", "transactions"].map((v) => (
           <button key={v} className={`nav-btn ${view === v ? "active" : ""}`} onClick={() => setView(v)} style={{ flex: 1 }}>
             {v === "dashboard" ? "📊 Résumé" : "📋 Transactions"}
@@ -309,7 +311,7 @@ export default function ExpenseTracker({ userId, onLogout }) {
 
       {/* Dashboard View */}
       {view === "dashboard" && (
-        <div style={{ padding: "0 20px 100px" }}>
+        <div style={{ padding: "0 16px 100px" }}>
           {catBreakdown.length > 0 && (
             <div className="card" style={{ padding: 20, marginBottom: 16 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: "#606080", textTransform: "uppercase", letterSpacing: 1, marginBottom: 16 }}>Dépenses par catégorie</div>
@@ -331,15 +333,15 @@ export default function ExpenseTracker({ userId, onLogout }) {
           {transactions.slice(0, 5).map((tx, i) => {
             const cat = allCategories.find(c => c.id === tx.category);
             return (
-              <div key={tx.id} className="tx-item card" style={{ padding: "14px 16px", marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center", animationDelay: `${i * 0.05}s` }}>
-                <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 10, background: `${cat?.color}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>{cat?.emoji}</div>
-                  <div>
-                    <div style={{ fontSize: 14, fontWeight: 600 }}>{tx.label}</div>
-                    <div style={{ fontSize: 11, color: "#606080" }}>{formatDate(tx.date)} · {cat?.label}</div>
+              <div key={tx.id} className="tx-item card" style={{ padding: "12px 14px", marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, animationDelay: `${i * 0.05}s` }}>
+                <div style={{ display: "flex", gap: 12, alignItems: "center", minWidth: 0, flex: 1 }}>
+                  <div style={{ width: 36, height: 36, flexShrink: 0, borderRadius: 10, background: `${cat?.color}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>{cat?.emoji}</div>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="ellipsis" style={{ fontSize: 14, fontWeight: 600 }}>{tx.label}</div>
+                    <div className="ellipsis" style={{ fontSize: 11, color: "#606080" }}>{formatDate(tx.date)} · {cat?.label}</div>
                   </div>
                 </div>
-                <div style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 600, color: tx.type === "income" ? "#5AE89B" : "#E85A5A" }}>
+                <div style={{ flexShrink: 0, fontSize: 13, fontFamily: "'JetBrains Mono', monospace", fontWeight: 600, color: tx.type === "income" ? "#5AE89B" : "#E85A5A" }}>
                   {tx.type === "income" ? "+" : "-"}{formatCurrency(tx.amount)}
                 </div>
               </div>
@@ -356,7 +358,7 @@ export default function ExpenseTracker({ userId, onLogout }) {
 
       {/* Transactions View */}
       {view === "transactions" && (
-        <div style={{ padding: "0 20px 100px" }}>
+        <div style={{ padding: "0 16px 100px" }}>
           <div style={{ display: "flex", gap: 6, marginBottom: 16 }}>
             {["all", "expense", "income"].map((f) => (
               <button key={f} className="btn" onClick={() => setFilter(f)}
@@ -368,20 +370,21 @@ export default function ExpenseTracker({ userId, onLogout }) {
           {filtered.map((tx, i) => {
             const cat = allCategories.find(c => c.id === tx.category);
             return (
-              <div key={tx.id} className="tx-item card" style={{ padding: "14px 16px", marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center", animationDelay: `${i * 0.03}s` }}>
-                <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 10, background: `${cat?.color}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>{cat?.emoji}</div>
-                  <div>
-                    <div style={{ fontSize: 14, fontWeight: 600 }}>{tx.label}</div>
-                    <div style={{ fontSize: 11, color: "#606080" }}>{formatDate(tx.date)} · {cat?.label}</div>
+              <div key={tx.id} className="tx-item card" style={{ padding: "12px 10px 12px 14px", marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, animationDelay: `${i * 0.03}s` }}>
+                <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0, flex: 1 }}>
+                  <div style={{ width: 36, height: 36, flexShrink: 0, borderRadius: 10, background: `${cat?.color}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>{cat?.emoji}</div>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="ellipsis" style={{ fontSize: 14, fontWeight: 600 }}>{tx.label}</div>
+                    {/* Montant sous le libellé pour laisser la place aux boutons */}
+                    <div className="ellipsis" style={{ fontSize: 13, fontFamily: "'JetBrains Mono', monospace", fontWeight: 600, color: tx.type === "income" ? "#5AE89B" : "#E85A5A" }}>
+                      {tx.type === "income" ? "+" : "-"}{formatCurrency(tx.amount)}
+                    </div>
+                    <div className="ellipsis" style={{ fontSize: 11, color: "#606080" }}>{formatDate(tx.date)} · {cat?.label}</div>
                   </div>
                 </div>
-                <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <div style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 600, color: tx.type === "income" ? "#5AE89B" : "#E85A5A" }}>
-                    {tx.type === "income" ? "+" : "-"}{formatCurrency(tx.amount)}
-                  </div>
-                  <button onClick={() => editTransaction(tx.id)} style={{ background: "none", border: "none", cursor: "pointer", color: "#5A9BE8", fontSize: 16, padding: "4px" }}>✏️</button>
-                  <button onClick={() => deleteTransaction(tx.id)} style={{ background: "none", border: "none", cursor: "pointer", color: "#404060", fontSize: 16, padding: "4px" }}>✕</button>
+                <div style={{ display: "flex", gap: 2, alignItems: "center", flexShrink: 0 }}>
+                  <button aria-label="Modifier" onClick={() => editTransaction(tx)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16, width: 40, height: 40 }}>✏️</button>
+                  <button aria-label="Supprimer" onClick={() => setDeleteConfirmId(tx.id)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16, width: 40, height: 40 }}>🗑️</button>
                 </div>
               </div>
             );
@@ -398,72 +401,22 @@ export default function ExpenseTracker({ userId, onLogout }) {
     </div>
 
     {/* ========== FLOATING ACTION BUTTON ========== */}
-    <button
-      onClick={() => { setEditingTx(null); setView("add"); }}
-      style={{
-        position: "fixed",
-        bottom: 24,
-        right: 24,
-        minWidth: 140,
-        height: 56,
-        borderRadius: 28,
-        background: "linear-gradient(135deg, #5A9BE8, #4A80D8)",
-        color: "#0D0D14",
-        fontSize: 14,
-        fontWeight: 600,
-        fontFamily: "'Sora', sans-serif",
-        border: "none",
-        cursor: "pointer",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 8,
-        padding: "0 24px",
-        boxShadow: "0 4px 20px rgba(90, 155, 232, 0.4)",
-        transition: "all 0.3s",
-        zIndex: 10000,
-        whiteSpace: "nowrap"
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.transform = "translateY(-2px)";
-        e.currentTarget.style.boxShadow = "0 6px 30px rgba(90, 155, 232, 0.6)";
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.transform = "translateY(0)";
-        e.currentTarget.style.boxShadow = "0 4px 20px rgba(90, 155, 232, 0.4)";
-      }}
-    >
+    <button className="fab" onClick={() => { setEditingTx(null); setView("add"); }}>
       <span style={{ fontSize: 18 }}>➕</span>
       <span>Ajouter</span>
     </button>
 
     {/* ========== ADD TRANSACTION MODAL ========== */}
     {view === "add" && (
-      <div
-        onClick={() => { setView("dashboard"); setEditingTx(null); }}
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: "rgba(0, 0, 0, 0.85)",
-          backdropFilter: "blur(4px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 20000,
-          padding: 20
-        }}
-      >
+      <div className="overlay" onClick={() => { setView("dashboard"); setEditingTx(null); }}>
         <div
           onClick={e => e.stopPropagation()}
           style={{
             background: "#13131E",
             border: "1px solid #1E1E30",
             borderRadius: 16,
-            padding: 24,
-            width: "90%",
+            padding: 20,
+            width: "100%",
             maxWidth: 400,
             maxHeight: "90vh",
             overflowY: "auto"
@@ -599,7 +552,7 @@ export default function ExpenseTracker({ userId, onLogout }) {
                 value={form.label}
                 onChange={e => setForm(f => ({ ...f, label: e.target.value }))}
                 placeholder="Ex: Courses, Loyer..."
-                style={{ width: "100%", padding: "12px 14px", fontSize: 14 }}
+                style={{ width: "100%", padding: "12px 14px" }}
               />
             </div>
 
@@ -645,7 +598,7 @@ export default function ExpenseTracker({ userId, onLogout }) {
                 type="date"
                 value={form.date}
                 onChange={e => setForm(f => ({ ...f, date: e.target.value }))}
-                style={{ width: "100%", padding: "12px 14px", fontSize: 13 }}
+                style={{ width: "100%", padding: "12px 14px" }}
               />
             </div>
 
@@ -702,29 +655,14 @@ export default function ExpenseTracker({ userId, onLogout }) {
 
     {/* ========== WELCOME MODAL ========== */}
     {showWelcome && (
-      <div
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: "rgba(0, 0, 0, 0.85)",
-          backdropFilter: "blur(4px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 30000,
-          padding: 20
-        }}
-      >
+      <div className="overlay" style={{ zIndex: 30000 }}>
         <div
           style={{
             background: "#13131E",
             border: "1px solid #1E1E30",
             borderRadius: 16,
-            padding: 24,
-            width: "90%",
+            padding: 20,
+            width: "100%",
             maxWidth: 420,
             maxHeight: "90vh",
             overflowY: "auto"
@@ -748,7 +686,7 @@ export default function ExpenseTracker({ userId, onLogout }) {
                       value={welcomeData.bankBalance}
                       onChange={e => setWelcomeData(d => ({ ...d, bankBalance: e.target.value.replace(/\D/g, '') }))}
                       placeholder="0"
-                      style={{ width: "100%", padding: "12px 14px", fontSize: 15, fontFamily: "'JetBrains Mono', monospace", paddingRight: 70 }}
+                      style={{ width: "100%", padding: "12px 14px", fontSize: 16, fontFamily: "'JetBrains Mono', monospace", paddingRight: 70 }}
                     />
                     <div style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", fontSize: 12, color: "#606080", fontFamily: "'JetBrains Mono', monospace" }}>
                       {welcomeData.bankBalance ? formatNumber(parseInt(welcomeData.bankBalance || 0)) + " MGA" : "0 MGA"}
@@ -765,7 +703,7 @@ export default function ExpenseTracker({ userId, onLogout }) {
                       value={welcomeData.cash}
                       onChange={e => setWelcomeData(d => ({ ...d, cash: e.target.value.replace(/\D/g, '') }))}
                       placeholder="0"
-                      style={{ width: "100%", padding: "12px 14px", fontSize: 15, fontFamily: "'JetBrains Mono', monospace", paddingRight: 70 }}
+                      style={{ width: "100%", padding: "12px 14px", fontSize: 16, fontFamily: "'JetBrains Mono', monospace", paddingRight: 70 }}
                     />
                     <div style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", fontSize: 12, color: "#606080", fontFamily: "'JetBrains Mono', monospace" }}>
                       {welcomeData.cash ? formatNumber(parseInt(welcomeData.cash || 0)) + " MGA" : "0 MGA"}
@@ -806,7 +744,7 @@ export default function ExpenseTracker({ userId, onLogout }) {
                     value={newCategory.label}
                     onChange={e => setNewCategory(c => ({ ...c, label: e.target.value }))}
                     placeholder="Nom de la catégorie"
-                    style={{ flex: 1, padding: "10px 12px", fontSize: 13 }}
+                    style={{ flex: 1, minWidth: 0, padding: "10px 12px" }}
                   />
                   <input
                     className="input"
@@ -879,29 +817,14 @@ export default function ExpenseTracker({ userId, onLogout }) {
 
     {/* ========== RESET MODAL ========== */}
     {showResetModal && (
-      <div
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: "rgba(0, 0, 0, 0.85)",
-          backdropFilter: "blur(4px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 25000,
-          padding: 20
-        }}
-      >
+      <div className="overlay" style={{ zIndex: 25000 }}>
         <div
           style={{
             background: "#13131E",
             border: "1px solid #1E1E30",
             borderRadius: 16,
-            padding: 24,
-            width: "90%",
+            padding: 20,
+            width: "100%",
             maxWidth: 380
           }}
         >
@@ -919,7 +842,7 @@ export default function ExpenseTracker({ userId, onLogout }) {
               value={resetPassword}
               onChange={e => setResetPassword(e.target.value)}
               placeholder="Mot de passe"
-              style={{ width: "100%", padding: "12px 14px", fontSize: 14 }}
+              style={{ width: "100%", padding: "12px 14px" }}
             />
             {resetError && <div style={{ color: "#E85A5A", fontSize: 12, marginTop: 6 }}>{resetError}</div>}
           </div>
@@ -938,6 +861,33 @@ export default function ExpenseTracker({ userId, onLogout }) {
               style={{ flex: 1, padding: 12, fontSize: 14, background: "#E85A5A", color: "#0D0D14" }}
             >
               Réinitialiser
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* Delete Confirmation Modal */}
+    {deleteConfirmId && (
+      <div className="overlay" onClick={() => setDeleteConfirmId(null)}>
+        <div className="card" style={{ padding: 24, width: "90%", maxWidth: 340 }} onClick={e => e.stopPropagation()}>
+          <div style={{ fontSize: 40, marginBottom: 12, textAlign: "center" }}>🗑️</div>
+          <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 6, textAlign: "center" }}>Supprimer la transaction ?</div>
+          <div style={{ fontSize: 13, color: "#606080", marginBottom: 20, textAlign: "center" }}>Cette action est irréversible. Voulez-vous vraiment supprimer cette transaction ?</div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              className="btn"
+              onClick={() => setDeleteConfirmId(null)}
+              style={{ flex: 1, padding: 12, fontSize: 14, background: "#1E1E30", color: "#606080" }}
+            >
+              Annuler
+            </button>
+            <button
+              className="btn"
+              onClick={() => deleteTransaction(deleteConfirmId)}
+              style={{ flex: 1, padding: 12, fontSize: 14, background: "#E85A5A", color: "#0D0D14" }}
+            >
+              OK
             </button>
           </div>
         </div>

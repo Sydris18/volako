@@ -1,12 +1,12 @@
 // Onglet "Plus" : apparence, réglages, export et compte
 import {
   IconCheck, IconWallet, IconTarget, IconRepeat, IconFileSpreadsheet, IconDownload,
-  IconRotateClockwise, IconLogout, IconChevronRight, IconCategory,
+  IconRotateClockwise, IconLogout, IconChevronRight, IconCategory, IconArrowsExchange,
 } from "@tabler/icons-react";
 import { ACCENTS, THEMES } from "../lib/appearance.js";
 import { Segmented } from "./ui.jsx";
 
-export default function MoreView({ email, recurringCount, budgetCount, customCategoryCount, appearance, onAppearanceChange, onOpen, onExportCSV, onExportJSON, onReset, onLogout }) {
+export default function MoreView({ email, recurringCount, budgetCount, customCategoryCount, ratesDetail, appearance, onAppearanceChange, onOpen, onExportCSV, onExportJSON, onReset, onLogout }) {
   const groups = [
     {
       title: "Ton argent",
@@ -15,6 +15,7 @@ export default function MoreView({ email, recurringCount, budgetCount, customCat
         { icon: IconCategory, label: "Catégories", detail: customCategoryCount ? `${customCategoryCount} à toi` : "", action: () => onOpen("categories") },
         { icon: IconTarget, label: "Budgets du mois", detail: budgetCount ? `${budgetCount} en cours` : "", action: () => onOpen("budgets") },
         { icon: IconRepeat, label: "Chaque mois", detail: recurringCount ? String(recurringCount) : "", action: () => onOpen("recurring") },
+        { icon: IconArrowsExchange, label: "Convertisseur", detail: ratesDetail, action: () => onOpen("converter") },
       ],
     },
     {

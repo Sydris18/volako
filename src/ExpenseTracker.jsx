@@ -3,16 +3,18 @@
 import { useState, useEffect, useRef } from "react";
 import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
-import { IconHome, IconList, IconPlus, IconUsers, IconSettings, IconSun, IconMoon, IconCloudOff, IconCloudUpload } from "@tabler/icons-react";
+import { IconHome, IconList, IconPlus, IconChecklist, IconSettings, IconSun, IconMoon, IconCloudOff, IconCloudUpload } from "@tabler/icons-react";
 import { db, auth } from "./firebaseConfig.js";
 import {
-  CATEGORY_COLORS, EMPTY_DATA, SOURCES, SUGGESTED_SOURCES, categoriesOf, categoryUsesOf, removeCategoryChanges, removeSubcategoryChanges,
-  hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyRecurring, monthOf, todayMG, toCSV, downloadFile,
+  CATEGORY_COLORS, EMPTY_DATA, SOURCES, SUGGESTED_SOURCES, categoriesOf, categoryUsesOf, removeCategoryChanges, removeSubcategoryChanges, advanceReminder, daysBetween, shoppingTotalsOf,
+  hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyRecurring, monthOf, todayMG, toCSV, downloadFile, formatCurrency,
 } from "./lib/finance.js";
 import { resolveTheme } from "./lib/appearance.js";
 import DashboardView from "./components/DashboardView.jsx";
 import TransactionsView from "./components/TransactionsView.jsx";
-import DebtsView from "./components/DebtsView.jsx";
+import SuiviView from "./components/SuiviView.jsx";
+import { ConverterSheet, ratesSummary } from "./components/Rates.jsx";
+import { useRates } from "./lib/rates.js";
 import MoreView from "./components/MoreView.jsx";
 import TransactionForm from "./components/TransactionForm.jsx";
 import AccountsSheet from "./components/AccountsSheet.jsx";
@@ -26,25 +28,20 @@ import { Sheet, Field, ConfirmDialog } from "./components/ui.jsx";
 const TABS = [
   { id: "dashboard", label: "Accueil", icon: IconHome },
   { id: "transactions", label: "Opérations", icon: IconList, title: "Tes opérations" },
-  { id: "debts", label: "Dettes", icon: IconUsers, title: "Dettes et prêts" },
+  { id: "suivi", label: "Suivi", icon: IconChecklist, title: "Ton suivi" },
   { id: "more", label: "Plus", icon: IconSettings, title: "Réglages" },
 ];
-
-// "Bonjour" ou "Bonsoir" selon l'heure à Madagascar, avec le prénom tiré de l'email s'il y ressemble
-const greeting = (email) => {
-  const hour = (new Date().getUTCHours() + 3) % 24;
-  const hello = hour >= 5 && hour < 18 ? "Bonjour" : "Bonsoir";
-  const name = email?.split("@")[0];
-  return /^[a-zà-ÿ]{2,20}$/i.test(name || "") ? `${hello} ${name.charAt(0).toUpperCase()}${name.slice(1).toLowerCase()}` : hello;
-};
 
 export default function ExpenseTracker({ userId, onLogout, appearance, onAppearanceChange }) {
   const [data, setData] = useState(EMPTY_DATA);
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState("dashboard");
   const [month, setMonth] = useState(() => monthOf(todayMG()));
-  const [txForm, setTxForm] = useState(null);       // null = fermé, {} = nouvelle opération, opération = modification
-  const [sheet, setSheet] = useState(null);         // "accounts" | "budgets" | "recurring" | "categories"
+  // null = fermé, {} = nouvelle opération, opération = modification,
+  // { initial, after } = nouvelle opération préremplie, avec une suite une fois enregistrée (rappel payé, courses finies)
+  const [txForm, setTxForm] = useState(null);
+  const [sheet, setSheet] = useState(null);         // "accounts" | "budgets" | "recurring" | "categories" | "converter"
+  const [suiviSection, setSuiviSection] = useState("goals");
   const [txToDelete, setTxToDelete] = useState(null);
   const [showWelcome, setShowWelcome] = useState(false);
   const [showReset, setShowReset] = useState(false);
@@ -57,6 +54,10 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
 
   const allCategories = categoriesOf(data);
   const sources = sourceBalancesOf(data);
+  const capital = sources.reduce((sum, src) => sum + src.current, 0);
+  const { rates, loading: ratesLoading } = useRates();
+  // Rappels à payer aujourd'hui ou en retard : pastille sur l'onglet Suivi
+  const dueCount = data.reminders.filter(r => !r.done && daysBetween(todayMG(), r.next) <= 0).length;
 
   const showToast = (message, kind = "info") => {
     setToast({ message, kind });
@@ -166,10 +167,22 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
       ? data.transactions.map(t => (t.id === tx.id ? tx : t))
       : [tx, ...data.transactions];
 
-    update({ transactions, recurring });
+    // Suite d'une opération préremplie, dans la même sauvegarde
+    const after = txForm?.after;
+    const extra = {};
+    if (after?.reminderId) {
+      extra.reminders = data.reminders.map(r => (r.id === after.reminderId ? advanceReminder(r) : r));
+    }
+    if (after?.listId) {
+      extra.shoppingLists = data.shoppingLists.map(l => (l.id === after.listId ? { ...l, items: l.items.filter(i => !i.checked) } : l));
+    }
+
+    update({ transactions, recurring, ...extra });
     setTxForm(null);
     setMonth(monthOf(tx.date)); // afficher le mois de l'opération
-    showToast(exists ? "C'est enregistré." : repeat ? "Ajouté, et ça reviendra chaque mois." : "C'est ajouté.");
+    showToast(after?.reminderId ? "Payé, le rappel passe à la prochaine date."
+      : after?.listId ? "Dépense ajoutée, les articles achetés sont retirés de la liste."
+      : exists ? "C'est enregistré." : repeat ? "Ajouté, et ça reviendra chaque mois." : "C'est ajouté.");
   };
 
   const deleteTransaction = () => {
@@ -279,12 +292,30 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
   const currentTab = TABS.find(t => t.id === tab);
   const openNewTx = () => setTxForm({});
 
+  // "Payer" sur un rappel : l'opération préremplie, puis le rappel avance
+  const payReminder = (r) => setTxForm({
+    initial: { type: "expense", label: r.label, amount: r.amount, category: r.category, subcategory: r.subcategory, source: r.source },
+    after: { reminderId: r.id },
+  });
+
+  // Courses finies : une dépense du total coché, puis les articles cochés quittent la liste
+  const finishShopping = (list) => setTxForm({
+    initial: { type: "expense", label: list.label, amount: shoppingTotalsOf(list).checked, category: "food", subcategory: "market" },
+    after: { listId: list.id },
+  });
+
+  const openReminders = () => {
+    setSuiviSection("reminders");
+    setTab("suivi");
+  };
+
   return (
     <>
       <header className="header">
+        {/* Accueil : le total à la place d'un titre, pour gagner une ligne */}
         {currentTab.title
-          ? <h1 className="headline" style={{ fontSize: 22 }}>{currentTab.title}</h1>
-          : <span className="greeting">{greeting(auth.currentUser?.email)}</span>}
+          ? <h1 className="headline">{currentTab.title}</h1>
+          : <h1 className="headline">Total : <span className={capital >= 0 ? "accent-text" : "neg"}>{capital < 0 && "−"}{formatCurrency(Math.abs(capital))}</span></h1>}
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {!online && <span className="badge"><IconCloudOff size={14} /> Hors ligne</span>}
           {online && pendingSaves > 0 && <span className="badge"><IconCloudUpload size={14} /> Envoi…</span>}
@@ -313,6 +344,11 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
             onOpenTx={tx => setTxForm(tx)}
             onSeeAll={() => setTab("transactions")}
             onAdd={openNewTx}
+            rates={rates}
+            ratesLoading={ratesLoading}
+            onOpenConverter={() => setSheet("converter")}
+            onOpenReminder={openReminders}
+            onPayReminder={payReminder}
           />
         )}
         {loaded && tab === "transactions" && (
@@ -326,8 +362,19 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
             onAdd={openNewTx}
           />
         )}
-        {loaded && tab === "debts" && (
-          <DebtsView debts={data.debts} onChange={debts => update({ debts })} />
+        {loaded && tab === "suivi" && (
+          <SuiviView
+            section={suiviSection}
+            onSectionChange={setSuiviSection}
+            data={data}
+            categories={allCategories}
+            sources={sources}
+            update={update}
+            onPayReminder={payReminder}
+            onFinishShopping={finishShopping}
+            onToast={showToast}
+            dueCount={dueCount}
+          />
         )}
         {loaded && tab === "more" && (
           <MoreView
@@ -335,6 +382,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
             recurringCount={data.recurring.length}
             budgetCount={Object.keys(data.budgets).length}
             customCategoryCount={data.customCategories.length + Object.values(data.customSubcategories).flat().length}
+            ratesDetail={ratesSummary(rates)}
             appearance={appearance}
             onAppearanceChange={onAppearanceChange}
             onOpen={setSheet}
@@ -352,7 +400,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         <button className="tab-add" aria-label="Ajouter une opération" onClick={openNewTx}>
           <IconPlus size={26} stroke={2.4} />
         </button>
-        {TABS.slice(2).map(t => <TabButton key={t.id} tab={t} active={tab === t.id} onClick={() => setTab(t.id)} />)}
+        {TABS.slice(2).map(t => <TabButton key={t.id} tab={t} active={tab === t.id} badge={t.id === "suivi" ? dueCount : 0} onClick={() => setTab(t.id)} />)}
       </nav>
 
       {/* Panneaux */}
@@ -360,6 +408,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         <TransactionForm
           key={txForm.id || "new"}
           transaction={txForm.id ? txForm : null}
+          initial={txForm.initial}
           sources={sources}
           categories={allCategories}
           onSubmit={submitTransaction}
@@ -395,6 +444,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
           onClose={() => setSheet(null)}
         />
       )}
+      {sheet === "converter" && <ConverterSheet rates={rates} onClose={() => setSheet(null)} />}
       {sheet === "recurring" && (
         <RecurringSheet
           recurring={data.recurring}
@@ -428,7 +478,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         <Sheet title="Tout effacer ?" onClose={closeReset}>
           <form className="stack" onSubmit={e => { e.preventDefault(); resetAllData(); }}>
             <p className="sentence">
-              Tes opérations, dettes, budgets et paiements récurrents seront supprimés, et tu repartiras de l'écran d'accueil.
+              Tes opérations, dettes, budgets, objectifs, rappels, listes d'achats et paiements récurrents seront supprimés, et tu repartiras de l'écran d'accueil.
               Télécharge une sauvegarde avant si tu veux les garder.
             </p>
             <Field label="Ton mot de passe, pour confirmer" htmlFor="reset-password">
@@ -452,11 +502,14 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
   );
 }
 
-function TabButton({ tab, active, onClick }) {
+function TabButton({ tab, active, badge, onClick }) {
   const TabIcon = tab.icon;
   return (
     <button className={`tab ${active ? "active" : ""}`} aria-current={active ? "page" : undefined} onClick={onClick}>
-      <TabIcon size={23} stroke={active ? 2.2 : 1.7} />
+      <span className="tab-icon">
+        <TabIcon size={23} stroke={active ? 2.2 : 1.7} />
+        {badge > 0 && <span className="count-dot" aria-label={`${badge} rappel${badge > 1 ? "s" : ""} à payer`}>{badge}</span>}
+      </span>
       <span>{tab.label}</span>
     </button>
   );

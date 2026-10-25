@@ -145,6 +145,9 @@ export const EMPTY_DATA = {
   budgets: {},     // { idCatégorie: montant mensuel }
   recurring: [],   // modèles de transactions répétées chaque mois
   debts: [],       // prêts et emprunts
+  goals: [],       // objectifs d'épargne (voir goalSavedOf)
+  reminders: [],   // rappels de paiement (voir advanceReminder)
+  shoppingLists: [], // listes d'achats (voir shoppingTotalsOf)
 };
 
 /* ---------- Formatage ---------- */
@@ -360,6 +363,73 @@ export const applyRecurring = (data, today) => {
 
   if (created.length === 0) return null;
   return { ...data, recurring, transactions: [...created, ...data.transactions] };
+};
+
+/* ---------- Objectifs ---------- */
+
+// Un objectif : { id, label, icon, color, target, deadline?, contributions: [{ id, date, amount }] }.
+// Un simple suivi : les versements ne touchent pas aux soldes des comptes.
+export const goalSavedOf = (goal) => goal.contributions.reduce((s, c) => s + c.amount, 0);
+
+// Combien mettre de côté par mois pour finir à temps (null sans date limite ou si c'est atteint)
+export const goalMonthlyEffortOf = (goal, today) => {
+  const remaining = goal.target - goalSavedOf(goal);
+  if (!goal.deadline || remaining <= 0) return null;
+  const [y1, m1] = today.split("-").map(Number);
+  const [y2, m2] = goal.deadline.split("-").map(Number);
+  const months = (y2 * 12 + m2) - (y1 * 12 + m1);
+  return months > 0 ? Math.ceil(remaining / months) : remaining; // date dépassée ou ce mois-ci : tout le reste
+};
+
+/* ---------- Rappels ---------- */
+
+// Un rappel : { id, label, amount?, category?, subcategory?, source?, frequency, next, day, done? }.
+// `day` garde le jour choisi au départ : un rappel du 31 revient le 30 ou le 28 selon le mois.
+export const REMINDER_FREQUENCIES = [
+  { id: "once", label: "Une fois" },
+  { id: "weekly", label: "Semaine" },
+  { id: "monthly", label: "Mois" },
+  { id: "yearly", label: "Année" },
+];
+
+const addDays = (date, n) => new Date(Date.parse(date + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+
+export const daysBetween = (from, to) => Math.round((Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / 86400000);
+
+// Date suivante d'un rappel, une fois payé
+export const advanceReminder = (r) => {
+  if (r.frequency === "once") return { ...r, done: true };
+  if (r.frequency === "weekly") return { ...r, next: addDays(r.next, 7) };
+  const ym = shiftMonth(monthOf(r.next), r.frequency === "yearly" ? 12 : 1);
+  return { ...r, next: `${ym}-${String(Math.min(r.day, daysInMonth(ym))).padStart(2, "0")}` };
+};
+
+// Rappels à payer dans les `days` prochains jours (ou en retard), du plus urgent au moins urgent
+export const upcomingReminders = (reminders, today, days = 7) =>
+  reminders
+    .filter(r => !r.done && daysBetween(today, r.next) <= days)
+    .sort((a, b) => a.next.localeCompare(b.next));
+
+// "En retard de 2 jours", "Aujourd'hui", "Demain", "Dans 5 jours", "Le 12 nov."
+export const reminderWhen = (next, today) => {
+  const d = daysBetween(today, next);
+  if (d < 0) return `En retard de ${-d} jour${d < -1 ? "s" : ""}`;
+  if (d === 0) return "Aujourd'hui";
+  if (d === 1) return "Demain";
+  if (d <= 7) return `Dans ${d} jours`;
+  return "Le " + formatDate(next);
+};
+
+/* ---------- Listes d'achats ---------- */
+
+// Une liste : { id, label, items: [{ id, label, qty, price, checked }] }, `price` = prix unitaire estimé
+export const shoppingTotalsOf = (list) => {
+  const cost = (i) => (i.price || 0) * (i.qty || 1);
+  return {
+    total: list.items.reduce((s, i) => s + cost(i), 0),
+    checked: list.items.filter(i => i.checked).reduce((s, i) => s + cost(i), 0),
+    checkedCount: list.items.filter(i => i.checked).length,
+  };
 };
 
 /* ---------- Export ---------- */

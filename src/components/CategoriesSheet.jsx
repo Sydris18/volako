@@ -177,7 +177,7 @@ export default function CategoriesSheet({ categories, usesOf, onAddCategory, onD
                     <AddSubcategoryForm category={c} onAdd={onAddSubcategory} />
                     {c.custom && (
                       <button type="button" className="link neg" style={{ alignSelf: "flex-start" }} onClick={() => setToDelete({ category: c })}>
-                        <IconTrash size={16} /> Retirer la catégorie
+                        <IconTrash size={14} /> Retirer la catégorie
                       </button>
                     )}
                   </div>

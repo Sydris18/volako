@@ -164,44 +164,39 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 18px 20px 4px;
-}
-
-.greeting {
-  font-size: 14px;
-  color: var(--ink-3);
+  padding: 12px 20px 6px;
 }
 
 .screen {
   padding: 4px 20px calc(var(--tabbar-h) + 40px);
 }
 
-/* Grande phrase en haut d'un écran : "Tu as 4 622 500 Ar en tout." */
+/* Phrase ou titre en haut d'un écran : "Total : 4 622 500 Ar" */
 .headline {
-  font-size: 24px;
-  font-weight: 800;
+  font-size: 19px;
+  font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.01em;
 }
 
 /* Chaque section est séparée de la précédente par un trait fin */
 .section {
-  margin-top: 24px;
-  padding-top: 22px;
+  margin-top: 16px;
+  padding-top: 14px;
   border-top: 1px solid var(--line);
 }
 
 .section-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .section-title {
-  font-size: 17px;
-  font-weight: 800;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--accent-text);
 }
 
@@ -400,16 +395,23 @@ button {
   background: none;
 }
 
+/* Petit bouton secondaire ("Corriger un solde", "Budgets"...) : un contour fin pour qu'il se lise comme un bouton */
 .link {
   background: none;
-  border: none;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: 999px;
   color: var(--accent-text);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
-  padding: 6px 0;
+  padding: 5px 12px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+}
+
+.link:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 /* ---------- Champs ---------- */
@@ -645,8 +647,8 @@ button {
 }
 
 .sheet-title {
-  font-size: 21px;
-  font-weight: 800;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 /* Petite fenêtre de confirmation */
@@ -673,8 +675,8 @@ button {
 }
 
 .dialog-title {
-  font-size: 19px;
-  font-weight: 800;
+  font-size: 17px;
+  font-weight: 700;
   margin-bottom: 6px;
 }
 
@@ -995,9 +997,18 @@ button {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 14px;
+  padding: 12px 14px;
   border-radius: 18px;
   background: var(--surface);
+}
+
+/* Icône et nom du compte côte à côte, le solde dessous */
+.account-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 6px;
 }
 
 .account-tile .tx-icon {
@@ -1094,4 +1105,79 @@ button {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* Taux de change sur l'accueil */
+.rates-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: none;
+  color: var(--ink-2);
+  font-size: 14px;
+  text-align: left;
+}
+
+.rates-values {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.rates-values strong {
+  color: var(--ink);
+}
+
+/* Petit bouton à droite d'une ligne ("Payé") */
+.btn-small {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+/* Ligne de rappel ou d'article : une zone cliquable et un bouton à côté */
+.reminder-open,
+.shop-check {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+/* Pastille de nombre (rappels à payer) */
+.count-dot {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 5px;
+  border-radius: 9px;
+  background: var(--warn);
+  color: #1a1206;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+
+.tab-icon {
+  position: relative;
+  display: grid;
+}
+
+.tab-icon .count-dot {
+  position: absolute;
+  top: -5px;
+  left: 14px;
+  margin: 0;
 }

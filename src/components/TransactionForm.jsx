@@ -18,7 +18,7 @@ const SOURCE_LABEL = { expense: "Payé avec", income: "Reçu sur", transfer: "De
 const initialForm = (tx, sources) => ({
   type: tx?.type || "expense",
   label: tx?.label || "",
-  amount: tx ? String(tx.amount) : "",
+  amount: tx?.amount ? String(tx.amount) : "",
   category: tx?.category || "food",
   subcategory: tx?.subcategory || null,
   date: tx?.date || todayMG(),
@@ -28,8 +28,9 @@ const initialForm = (tx, sources) => ({
   repeat: false,
 });
 
-export default function TransactionForm({ transaction, sources, categories, onSubmit, onDelete, onClose }) {
-  const [form, setForm] = useState(() => initialForm(transaction, sources));
+// `initial` : valeurs proposées pour une nouvelle opération (rappel payé, courses terminées)
+export default function TransactionForm({ transaction, initial, sources, categories, onSubmit, onDelete, onClose }) {
+  const [form, setForm] = useState(() => initialForm(transaction || initial, sources));
   const sourceLabel = (id) => sources.find(s => s.id === id)?.label;
   const otherSource = (id) => sources.find(s => s.id !== id)?.id ?? id;
   // Un transfert demande au moins deux comptes

@@ -75,11 +75,12 @@ export function Field({ label, htmlFor, hint, children }) {
 const digitsOnly = (v) => v.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
 const spaced = (v) => (v ? formatNumber(Number(v)) : "");
 
-export function MoneyInput({ id, value, onChange, placeholder = "0" }) {
+export function MoneyInput({ id, value, onChange, placeholder = "0", ariaLabel }) {
   return (
     <div className="input-wrap">
       <input
         id={id}
+        aria-label={ariaLabel}
         className="input"
         type="text"
         inputMode="numeric"

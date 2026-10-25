@@ -114,7 +114,7 @@ export default function WelcomeModal({ customCategories, onAddCategory, onDelete
 
           {!other && (
             <button type="button" className="link" style={{ alignSelf: "flex-start" }} onClick={() => setOther({ label: "", amount: "" })}>
-              <IconPlus size={16} /> Autre compte (carte virtuelle, tirelire…)
+              <IconPlus size={14} /> Autre compte (carte virtuelle, tirelire…)
             </button>
           )}
 

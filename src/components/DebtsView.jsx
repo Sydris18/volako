@@ -1,4 +1,4 @@
-// Onglet "Dettes" : l'argent prêté et emprunté, suivi jusqu'au remboursement
+// Section "Dettes" de l'onglet Suivi : l'argent prêté et emprunté, suivi jusqu'au remboursement
 import { useState } from "react";
 import { IconArrowUpRight, IconArrowDownLeft, IconPlus, IconCheck, IconTrash, IconRotateClockwise } from "@tabler/icons-react";
 import { formatCurrency, formatDate, todayMG } from "../lib/finance.js";
@@ -113,7 +113,7 @@ export default function DebtsView({ debts, onChange }) {
   };
 
   return (
-    <div className="screen">
+    <>
       <p className="headline">
         {owedToMe === 0 && iOwe === 0
           ? "Personne ne te doit rien, et tu ne dois rien à personne."
@@ -129,7 +129,7 @@ export default function DebtsView({ debts, onChange }) {
       <section className="section">
         <div className="section-head">
           <h2 className="section-title">En cours</h2>
-          <button className="link" onClick={() => setEditing({})}><IconPlus size={16} /> Ajouter</button>
+          <button className="link" onClick={() => setEditing({})}><IconPlus size={14} /> Ajouter</button>
         </div>
         {open.length > 0
           ? <div className="box" style={{ padding: "0 16px" }}>{open.map(renderDebt)}</div>
@@ -163,6 +163,6 @@ export default function DebtsView({ debts, onChange }) {
           onCancel={() => setToDelete(null)}
         />
       )}
-    </div>
+    </>
   );
 }

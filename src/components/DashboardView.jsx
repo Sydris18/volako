@@ -1,13 +1,15 @@
 // Onglet "Résumé" : l'appli raconte où tu en es, en phrases simples
 import { IconAlertTriangle, IconChevronRight, IconPlus, IconLayoutList, IconLayoutGrid } from "@tabler/icons-react";
 import {
-  formatCurrency, formatMonth, monthOf, shiftMonth, totalsOf, categoryTotalsOf, capitalHistoryOf, byDateDesc, tone,
+  formatCurrency, formatMonth, monthOf, shiftMonth, totalsOf, categoryTotalsOf, capitalHistoryOf, byDateDesc, tone, todayMG, upcomingReminders,
 } from "../lib/finance.js";
 import { Icon } from "../lib/icons.jsx";
 import MonthPicker from "./MonthPicker.jsx";
 import TransactionRow from "./TransactionRow.jsx";
 import { CapitalChart } from "./Charts.jsx";
 import { EmptyState } from "./ui.jsx";
+import { ReminderRow } from "./RemindersView.jsx";
+import { RatesCard } from "./Rates.jsx";
 
 // "octobre 2026" -> "octobre" si c'est l'année en cours
 const monthName = (ym, currentYear) => {
@@ -17,10 +19,9 @@ const monthName = (ym, currentYear) => {
 
 export default function DashboardView({
   data, sources, categories, month, onMonthChange, onOpenAccounts, onAddAccount, accountsView, onAccountsViewChange,
-  onOpenBudgets, onOpenTx, onSeeAll, onAdd,
+  onOpenBudgets, onOpenTx, onSeeAll, onAdd, rates, ratesLoading, onOpenConverter, onOpenReminder, onPayReminder,
 }) {
   const budgets = data.budgets || {};
-  const capital = sources.reduce((s, src) => s + src.current, 0);
   const year = month.slice(0, 4);
 
   // Bilan du mois choisi, comparé au mois précédent
@@ -42,18 +43,14 @@ export default function DashboardView({
 
   const history = capitalHistoryOf(data, month, 6);
   const growth = history[history.length - 1].value - history[0].value;
-  const recent = [...monthTxs].sort(byDateDesc).slice(0, 5);
+  const recent = [...data.transactions].sort(byDateDesc).slice(0, 3);
+  const today = todayMG();
+  const dueSoon = upcomingReminders(data.reminders, today);
 
   return (
     <div className="screen">
-      {/* Ce que tu as aujourd'hui */}
-      <p className="headline">
-        {capital >= 0
-          ? <>Tu as <span className="accent-text">{formatCurrency(capital)}</span> en tout.</>
-          : <>Tu es à découvert de <span className="neg">{formatCurrency(-capital)}</span>.</>}
-      </p>
-
-      <div className="section-head" style={{ marginTop: 18, marginBottom: 8 }}>
+      {/* Le total est dans l'en-tête de l'appli (ExpenseTracker) */}
+      <div className="section-head" style={{ marginTop: 4, marginBottom: 8 }}>
         <h2 className="section-title">Tes comptes</h2>
         <div className="view-switch" role="radiogroup" aria-label="Affichage des comptes">
           <button type="button" role="radio" aria-checked={accountsView !== "grid"} aria-label="En liste" className={accountsView !== "grid" ? "active" : ""} onClick={() => onAccountsViewChange("list")}>
@@ -69,8 +66,10 @@ export default function DashboardView({
         <div className="account-grid">
           {sources.map(s => (
             <div key={s.id} className="account-tile" style={{ "--c": s.color }}>
-              <span className="tx-icon" style={{ width: 32, height: 32 }}><Icon item={s} size={18} /></span>
-              <span className="ellipsis muted small" style={{ marginTop: 8 }}>{s.label}</span>
+              <span className="account-tile-head">
+                <span className="tx-icon" style={{ width: 28, height: 28 }}><Icon item={s} size={16} /></span>
+                <span className="ellipsis muted small">{s.label}</span>
+              </span>
               <span className={`ellipsis ${s.current < 0 ? "neg" : ""}`} style={{ fontWeight: 800, fontSize: 16 }}>{formatCurrency(s.current)}</span>
             </div>
           ))}
@@ -88,10 +87,42 @@ export default function DashboardView({
           ))}
         </div>
       )}
-      <div style={{ display: "flex", gap: 18, marginTop: 6 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
         <button className="link" onClick={onOpenAccounts}>Corriger un solde</button>
-        <button className="link" onClick={onAddAccount}><IconPlus size={16} /> Ajouter un compte</button>
+        <button className="link" onClick={onAddAccount}><IconPlus size={14} /> Ajouter un compte</button>
       </div>
+
+      {/* Dernières opérations, tous mois confondus */}
+      <section className="section">
+        <div className="section-head">
+          <h2 className="section-title">Dernières opérations</h2>
+          {data.transactions.length > 3 && <button className="link" onClick={onSeeAll}>Tout voir <IconChevronRight size={14} /></button>}
+        </div>
+        {recent.length > 0 ? (
+          <div className="box" style={{ padding: "0 16px" }}>
+            {recent.map(tx => <TransactionRow key={tx.id} tx={tx} categories={categories} sources={sources} onOpen={onOpenTx} showDate />)}
+          </div>
+        ) : (
+          <EmptyState action={<button className="btn btn-secondary" onClick={onAdd}><IconPlus size={18} /> Ajouter une opération</button>}>
+            Ajoute ta première dépense ou ton premier revenu.
+          </EmptyState>
+        )}
+      </section>
+
+      {/* Rappels des 7 prochains jours (et en retard) */}
+      {dueSoon.length > 0 && (
+        <section className="section">
+          <h2 className="section-title" style={{ marginBottom: 8 }}>À payer bientôt</h2>
+          <div className="box" style={{ padding: "0 16px" }}>
+            {dueSoon.map(r => <ReminderRow key={r.id} reminder={r} categories={categories} today={today} onOpen={onOpenReminder} onPay={onPayReminder} />)}
+          </div>
+        </section>
+      )}
+
+      <section className="section">
+        <h2 className="section-title" style={{ marginBottom: 8 }}>Taux de change</h2>
+        <RatesCard rates={rates} loading={ratesLoading} onOpen={onOpenConverter} />
+      </section>
 
       {/* Le mois */}
       <section className="section">
@@ -166,22 +197,6 @@ export default function DashboardView({
         </div>
       </section>
 
-      {/* Dernières opérations du mois */}
-      <section className="section">
-        <div className="section-head">
-          <h2 className="section-title">Dernières opérations</h2>
-          {monthTxs.length > 5 && <button className="link" onClick={onSeeAll}>Tout voir <IconChevronRight size={16} /></button>}
-        </div>
-        {recent.length > 0 ? (
-          <div className="box" style={{ padding: "0 16px" }}>
-            {recent.map(tx => <TransactionRow key={tx.id} tx={tx} categories={categories} sources={sources} onOpen={onOpenTx} showDate />)}
-          </div>
-        ) : (
-          <EmptyState action={<button className="btn btn-secondary" onClick={onAdd}><IconPlus size={18} /> Ajouter une opération</button>}>
-            Ajoute ta première dépense ou ton premier revenu du mois.
-          </EmptyState>
-        )}
-      </section>
     </div>
   );
 }

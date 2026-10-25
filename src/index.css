@@ -36,6 +36,24 @@
   color-scheme: dark;
 }
 
+/* Thème sombre "profond" : au lieu d'un gris teinté, les fonds sont la couleur d'accent
+   elle-même, très sombre (même teinte, luminosité basse). Turquoise -> bleu canard,
+   jaune -> brun olive, rose -> prune... Les navigateurs trop anciens gardent les gris ci-dessus. */
+@supports (color: oklch(from red l c h)) {
+  :root {
+    --bg: oklch(from var(--accent) 0.14 calc(c * 0.45) h);
+    --surface: oklch(from var(--accent) 0.21 calc(c * 0.45) h);
+    --surface-2: oklch(from var(--accent) 0.26 calc(c * 0.42) h);
+    --line: oklch(from var(--accent) 0.3 calc(c * 0.38) h);
+    --ink: oklch(from var(--accent) 0.96 calc(c * 0.08) h);
+    --ink-2: oklch(from var(--accent) 0.84 calc(c * 0.16) h);
+    --ink-3: oklch(from var(--accent) 0.74 calc(c * 0.18) h);
+    --ink-4: oklch(from var(--accent) 0.60 calc(c * 0.2) h);
+    --outside: oklch(from var(--accent) 0.1 calc(c * 0.4) h);
+    --overlay: oklch(from var(--accent) 0.12 calc(c * 0.3) h / 0.7);
+  }
+}
+
 /* Thème clair, teinté de la même façon */
 :root[data-theme="light"] {
   --bg: color-mix(in oklab, var(--accent) 12%, #F7F7F5);

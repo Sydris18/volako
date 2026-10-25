@@ -47,6 +47,30 @@ const mixHex = (a, b, weight) => {
     .join("");
 };
 
+// Version très sombre d'une couleur, même calcul que --bg en thème sombre (index.css) :
+// oklch(from couleur 0.14 calc(c * 0.45) h). En oklab, garder la teinte et réduire la
+// saturation revient à multiplier a et b par le même facteur.
+const deepHex = (hex, lightness = 0.14, chroma = 0.45) => {
+  const toLinear = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const toSrgb = v => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  const [r, g, b] = [0, 1, 2].map(i => toLinear(parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255));
+
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const A = (1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s) * chroma;
+  const B = (0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s) * chroma;
+
+  const l2 = (lightness + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m2 = (lightness - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s2 = (lightness - 0.0894841775 * A - 1.2914855480 * B) ** 3;
+  return "#" + [
+    4.0767416621 * l2 - 3.3077115913 * m2 + 0.2309699292 * s2,
+    -1.2684380046 * l2 + 2.6097574011 * m2 - 0.3413193965 * s2,
+    -0.0041960863 * l2 - 0.7034186147 * m2 + 1.7076147010 * s2,
+  ].map(v => Math.round(Math.min(1, Math.max(0, toSrgb(v))) * 255).toString(16).padStart(2, "0")).join("");
+};
+
 const systemPrefersLight = () => window.matchMedia("(prefers-color-scheme: light)").matches;
 
 // "auto" -> le thème du téléphone
@@ -62,7 +86,7 @@ export const applyAppearance = ({ theme, accent }) => {
   root.style.setProperty("--accent", a.color);
 
   // Couleur de la barre du navigateur sur mobile : la même teinte que le fond (voir --bg dans index.css)
-  const bg = resolved === "light" ? mixHex(a.color, "#F7F7F5", 0.12) : mixHex(a.color, "#161617", 0.07);
+  const bg = resolved === "light" ? mixHex(a.color, "#F7F7F5", 0.12) : deepHex(a.color);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
 };
 

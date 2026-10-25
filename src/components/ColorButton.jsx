@@ -1,9 +1,31 @@
-// Bouton de l'en-tête : une pastille de la couleur actuelle qui ouvre les autres couleurs
+// Bouton de l'en-tête : une pastille de la couleur actuelle qui ouvre le choix rapide
+// de la couleur et du fond (les mêmes réglages que Plus → Apparence)
 import { useState, useEffect } from "react";
 import { IconCheck } from "@tabler/icons-react";
-import { ACCENTS } from "../lib/appearance.js";
+import { ACCENTS, BACKGROUNDS } from "../lib/appearance.js";
 
-export default function ColorButton({ accent, onChange }) {
+// Vignettes des fonds, aussi utilisées dans Plus → Apparence
+export function BackgroundChoices({ value, onChange, small }) {
+  return (
+    <div className={`bg-choices ${small ? "small" : ""}`} role="radiogroup" aria-label="Fond">
+      {BACKGROUNDS.map(b => (
+        <button
+          key={b.id}
+          type="button"
+          role="radio"
+          aria-checked={value === b.id}
+          className={`bg-choice ${value === b.id ? "selected" : ""}`}
+          onClick={() => onChange(b.id)}
+        >
+          <span className="bg-thumb" data-deco={b.id}><span /></span>
+          {b.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export default function ColorButton({ accent, background, onChange }) {
   const [open, setOpen] = useState(false);
   const current = ACCENTS.find(a => a.id === accent) || ACCENTS[0];
 
@@ -15,16 +37,11 @@ export default function ColorButton({ accent, onChange }) {
     return () => window.removeEventListener("keydown", handler);
   }, [open]);
 
-  const choose = (id) => {
-    onChange(id);
-    setOpen(false);
-  };
-
   return (
     <div style={{ position: "relative" }}>
       <button
         className="icon-btn"
-        aria-label={`Couleur : ${current.label}. Changer la couleur`}
+        aria-label={`Couleur : ${current.label}. Changer la couleur ou le fond`}
         aria-expanded={open}
         onClick={() => setOpen(o => !o)}
       >
@@ -35,22 +52,27 @@ export default function ColorButton({ accent, onChange }) {
         <>
           {/* Toucher n'importe où ailleurs ferme la palette */}
           <div className="popover-catcher" onClick={() => setOpen(false)} />
-          <div className="color-popover" role="radiogroup" aria-label="Couleur">
-            {ACCENTS.map(a => (
-              <button
-                key={a.id}
-                type="button"
-                role="radio"
-                aria-checked={a.id === accent}
-                aria-label={a.label}
-                title={a.label}
-                className={`swatch ${a.id === accent ? "selected" : ""}`}
-                style={{ "--c": a.color, width: 34, height: 34 }}
-                onClick={() => choose(a.id)}
-              >
-                {a.id === accent && <IconCheck size={17} stroke={3} />}
-              </button>
-            ))}
+          <div className="color-popover">
+            <div className="color-popover-label">Couleur</div>
+            <div className="color-popover-swatches" role="radiogroup" aria-label="Couleur">
+              {ACCENTS.map(a => (
+                <button
+                  key={a.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={a.id === accent}
+                  aria-label={a.label}
+                  title={a.label}
+                  className={`swatch ${a.id === accent ? "selected" : ""}`}
+                  style={{ "--c": a.color, width: 30, height: 30 }}
+                  onClick={() => onChange({ accent: a.id })}
+                >
+                  {a.id === accent && <IconCheck size={15} stroke={3} />}
+                </button>
+              ))}
+            </div>
+            <div className="color-popover-label">Fond</div>
+            <BackgroundChoices small value={background} onChange={id => onChange({ background: id })} />
           </div>
         </>
       )}

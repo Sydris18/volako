@@ -1,4 +1,4 @@
-// Apparence : thème (sombre, clair ou celui du téléphone) et couleur d'accent.
+// Apparence : thème (sombre, clair ou celui du téléphone), couleur d'accent et fond décoratif.
 // C'est un réglage de l'appareil : il est gardé dans le navigateur (localStorage),
 // pas dans Firestore. Chaque téléphone ou PC garde son propre choix.
 import { useState, useEffect } from "react";
@@ -13,6 +13,15 @@ export const ACCENTS = [
   { id: "blue", label: "Bleu", color: "#8DB4EE" },
 ];
 
+// Fonds décoratifs (voir "Fond décoratif" dans index.css)
+export const BACKGROUNDS = [
+  { id: "plain", label: "Uni" },
+  { id: "halo", label: "Halo" },
+  { id: "blobs", label: "Formes" },
+  { id: "gradient", label: "Dégradé" },
+  { id: "rings", label: "Ondes" },
+];
+
 export const THEMES = [
   { id: "dark", label: "Sombre" },
   { id: "light", label: "Clair" },
@@ -21,7 +30,7 @@ export const THEMES = [
 
 const STORAGE_KEY = "suivi-depenses-apparence";
 // accountsView : affichage des comptes sur l'accueil, "list" (lignes) ou "grid" (cases)
-const DEFAULT = { theme: "dark", accent: "yellow", accountsView: "list" };
+const DEFAULT = { theme: "dark", accent: "yellow", accountsView: "list", background: "gradient" };
 
 export const loadAppearance = () => {
   try {
@@ -76,11 +85,13 @@ const systemPrefersLight = () => window.matchMedia("(prefers-color-scheme: light
 // "auto" -> le thème du téléphone
 export const resolveTheme = (theme) => (theme === "auto" ? (systemPrefersLight() ? "light" : "dark") : theme);
 
-// Applique l'apparence à la page : data-theme sur <html> et couleur d'accent en variables CSS
-export const applyAppearance = ({ theme, accent }) => {
+// Applique l'apparence à la page : data-theme et data-bg sur <html>, couleur d'accent en variable CSS
+export const applyAppearance = ({ theme, accent, background }) => {
   const root = document.documentElement;
   const resolved = resolveTheme(theme);
   root.dataset.theme = resolved;
+  if (background && background !== "plain") root.dataset.bg = background;
+  else delete root.dataset.bg;
 
   const a = ACCENTS.find(x => x.id === accent) || ACCENTS[0];
   root.style.setProperty("--accent", a.color);

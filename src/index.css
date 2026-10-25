@@ -1036,15 +1036,43 @@ button {
   top: calc(100% + 6px);
   right: 0;
   z-index: 9600;
-  display: grid;
-  grid-template-columns: repeat(3, 34px);
-  gap: 10px;
+  width: 264px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 14px;
   border-radius: 18px;
   background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
   animation: fadeIn 0.15s ease;
+}
+
+.color-popover-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+
+.color-popover-swatches {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+/* Vignettes de fond plus petites dans la palette de l'en-tête */
+.bg-choices.small .bg-thumb {
+  width: 40px;
+  height: 55px;
+  border-radius: 10px;
+}
+
+.bg-choices.small .bg-thumb > span {
+  transform: scale(0.125);
+}
+
+.bg-choices.small .bg-choice {
+  font-size: 11px;
 }
 
 /* Case à cocher ronde (comptes de l'écran d'accueil) */
@@ -1180,4 +1208,120 @@ button {
   top: -5px;
   left: 14px;
   margin: 0;
+}
+
+/* ---------- Fond décoratif (Plus → Apparence) : <html data-bg="halo|blobs|gradient|rings"> ----------
+   Chaque fond est un dégradé rangé dans --deco. Il est peint derrière le contenu de l'appli
+   (.app-shell::before) et dans les aperçus du réglage (.bg-thumb), avec la couleur choisie. */
+.app-shell > header,
+.app-shell > main {
+  position: relative;
+}
+
+[data-bg] .app-shell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--deco-h, 520px);
+  background: var(--deco);
+  pointer-events: none;
+}
+
+[data-deco="plain"] {
+  --deco: none;
+}
+
+/* A. Halo : une lueur douce derrière le total */
+[data-bg="halo"],
+[data-deco="halo"] {
+  --deco: radial-gradient(130% 70% at 50% -15%, color-mix(in oklab, var(--accent) 55%, transparent), transparent 72%);
+}
+
+/* B. Formes floues : de grandes taches de couleur */
+[data-bg="blobs"],
+[data-deco="blobs"] {
+  --deco-h: 100%;
+  --deco:
+    radial-gradient(280px 280px at 90% 40px, color-mix(in oklab, var(--accent) 60%, transparent), transparent 70%),
+    radial-gradient(320px 320px at 0% 380px, color-mix(in oklab, oklch(from var(--accent) l c calc(h + 60)) 50%, transparent), transparent 70%),
+    radial-gradient(240px 240px at 100% 900px, color-mix(in oklab, var(--accent) 25%, transparent), transparent 70%);
+}
+
+/* C. Dégradé : la couleur en haut qui se fond dans le fond */
+[data-bg="gradient"],
+[data-deco="gradient"] {
+  --deco-h: 700px;
+  --deco: linear-gradient(180deg, color-mix(in oklab, var(--accent) 42%, var(--bg)) 0%, var(--bg) 100%);
+}
+
+/* D. Ondes : des arcs concentriques autour du total */
+[data-bg="rings"],
+[data-deco="rings"] {
+  --deco:
+    radial-gradient(circle at 50% -60px, transparent 0 120px, color-mix(in oklab, var(--accent) 16%, transparent) 121px 122px, transparent 123px 190px, color-mix(in oklab, var(--accent) 11%, transparent) 191px 192px, transparent 193px 270px, color-mix(in oklab, var(--accent) 7%, transparent) 271px 272px, transparent 273px),
+    radial-gradient(90% 60% at 50% -10%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 70%);
+}
+
+/* Cartes un peu transparentes pour laisser voir le fond ; verre plus marqué avec les formes floues */
+[data-bg] .box,
+[data-bg] .account-tile {
+  background: color-mix(in oklab, var(--surface) 82%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+[data-bg="blobs"] .box,
+[data-bg="blobs"] .account-tile,
+[data-bg="blobs"] .view-switch {
+  background: color-mix(in oklab, var(--surface) 62%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+/* Aperçus du réglage : un écran de 320 x 440 réduit à 48 x 66, les cinq sur une ligne */
+.bg-choices {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.bg-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+
+.bg-choice.selected {
+  color: var(--ink);
+}
+
+.bg-thumb {
+  width: 48px;
+  height: 66px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.bg-choice.selected .bg-thumb {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+
+.bg-thumb > span {
+  display: block;
+  width: 320px;
+  height: 440px;
+  transform: scale(0.15);
+  transform-origin: 0 0;
+  background: var(--deco, none);
 }

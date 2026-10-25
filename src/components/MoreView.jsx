@@ -4,6 +4,7 @@ import {
   IconRotateClockwise, IconLogout, IconChevronRight, IconCategory, IconArrowsExchange,
 } from "@tabler/icons-react";
 import { ACCENTS, THEMES } from "../lib/appearance.js";
+import { BackgroundChoices } from "./ColorButton.jsx";
 import { Segmented } from "./ui.jsx";
 
 export default function MoreView({ email, recurringCount, budgetCount, customCategoryCount, ratesDetail, appearance, onAppearanceChange, onOpen, onExportCSV, onExportJSON, onReset, onLogout }) {
@@ -61,6 +62,9 @@ export default function MoreView({ email, recurringCount, budgetCount, customCat
               </button>
             ))}
           </div>
+
+          <div className="field-label" style={{ margin: "16px 0 10px" }}>Fond</div>
+          <BackgroundChoices value={appearance.background} onChange={background => onAppearanceChange({ background })} />
         </div>
       </section>
 

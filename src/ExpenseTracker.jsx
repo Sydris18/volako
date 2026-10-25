@@ -319,7 +319,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {!online && <span className="badge"><IconCloudOff size={14} /> Hors ligne</span>}
           {online && pendingSaves > 0 && <span className="badge"><IconCloudUpload size={14} /> Envoi…</span>}
-          <ColorButton accent={appearance.accent} onChange={accent => onAppearanceChange({ accent })} />
+          <ColorButton accent={appearance.accent} background={appearance.background} onChange={onAppearanceChange} />
           <button className="icon-btn" onClick={toggleTheme} aria-label={isLight ? "Passer en thème sombre" : "Passer en thème clair"}>
             {isLight ? <IconMoon size={21} /> : <IconSun size={21} />}
           </button>

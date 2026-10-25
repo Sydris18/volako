@@ -101,9 +101,10 @@ export default function AccountsSheet({ sources, suggestions, transactions, recu
   return (
     <Sheet title="Mes comptes" onClose={onClose}>
       <div className="stack">
-        {startWithAdd && <>{addForm}<h3 className="section-title" style={{ marginTop: 8 }}>Tes comptes</h3></>}
+        {startWithAdd && addForm}
 
-        <form onSubmit={save} className="stack">
+        <form onSubmit={save} className={`stack ${startWithAdd ? "section" : ""}`}>
+          {startWithAdd && <h3 className="section-title">Tes comptes</h3>}
           <p className="hint" style={{ fontSize: 14 }}>Indique ce que tu as vraiment sur chaque compte aujourd'hui. Tes opérations ne changent pas.</p>
           {sources.map(s => (
             <div key={s.id} className="field">
@@ -121,7 +122,12 @@ export default function AccountsSheet({ sources, suggestions, transactions, recu
           <button type="submit" className="btn btn-primary btn-block">Enregistrer les soldes</button>
         </form>
 
-        {!startWithAdd && <><h3 className="section-title" style={{ marginTop: 8 }}>Ajouter un compte</h3>{addForm}</>}
+        {!startWithAdd && (
+          <div className="section stack">
+            <h3 className="section-title">Ajouter un compte</h3>
+            {addForm}
+          </div>
+        )}
       </div>
 
       {toDelete && (sources.length <= 1 ? (

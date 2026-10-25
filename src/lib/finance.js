@@ -24,23 +24,22 @@ export const DEFAULT_CATEGORIES = [
   ] },
   { id: "transport", label: "Transport", icon: "bus", color: "#8DB4EE", subs: [
     { id: "taxibe", label: "Taxi-be" }, { id: "taxi", label: "Taxi, moto-taxi" }, { id: "fuel", label: "Carburant" },
-    { id: "vehicle", label: "Entretien véhicule" }, { id: "parking", label: "Parking, péage" }, { id: "trip", label: "Voyage (taxi-brousse, avion)" },
+    { id: "vehicle", label: "Entretien véhicule" }, { id: "parking", label: "Parking, péage" }, { id: "bushtaxi", label: "Taxi-brousse" },
   ] },
   { id: "housing", label: "Logement", icon: "home", color: "#C4A3E8", subs: [
     { id: "rent", label: "Loyer" }, { id: "jirama", label: "Jirama (eau, électricité)" }, { id: "gas", label: "Gaz, charbon" },
-    { id: "internet", label: "Internet, box" }, { id: "repairs", label: "Entretien, réparations" }, { id: "equipment", label: "Équipement maison" },
+    { id: "internet", label: "Internet, box" }, { id: "repairs", label: "Entretien, réparations" }, { id: "equipment", label: "Équipement, meubles" },
   ] },
   { id: "health", label: "Santé", icon: "health", color: "#9BD3A0", subs: [
     { id: "pharmacy", label: "Pharmacie" }, { id: "doctor", label: "Consultation" }, { id: "tests", label: "Analyses, examens" },
     { id: "hospital", label: "Hospitalisation" }, { id: "optical", label: "Optique, dentaire" }, { id: "insurance", label: "Mutuelle" },
   ] },
   { id: "leisure", label: "Loisirs", icon: "movie", color: "#F2D06B", subs: [
-    { id: "outings", label: "Sorties" }, { id: "subscriptions", label: "Abonnements" }, { id: "sport", label: "Sport" },
+    { id: "outings", label: "Sorties" }, { id: "subscriptions", label: "Streaming (Netflix, Spotify…)" }, { id: "sport", label: "Sport" },
     { id: "holidays", label: "Voyages, vacances" }, { id: "games", label: "Jeux" }, { id: "events", label: "Événements, concerts" },
   ] },
   { id: "shopping", label: "Shopping", icon: "shopping", color: "#EE9AB0", subs: [
     { id: "clothes", label: "Vêtements, chaussures" }, { id: "electronics", label: "Électronique" }, { id: "beauty", label: "Beauté, soins" },
-    { id: "gifts", label: "Cadeaux" }, { id: "decor", label: "Maison, déco" },
   ] },
   { id: "phone", label: "Téléphone et internet", icon: "phone", color: "#8FC1D4", subs: [
     { id: "airtime", label: "Recharge crédit" }, { id: "data", label: "Forfait internet mobile" },
@@ -52,7 +51,7 @@ export const DEFAULT_CATEGORIES = [
   ] },
   { id: "family", label: "Famille et dons", icon: "family", color: "#D9B38C", subs: [
     { id: "parents", label: "Aide aux parents" }, { id: "children", label: "Enfants" }, { id: "church", label: "Église, dîme" },
-    { id: "ceremonies", label: "Cérémonies" }, { id: "donations", label: "Dons, cotisations" },
+    { id: "ceremonies", label: "Cérémonies" }, { id: "gifts", label: "Cadeaux" }, { id: "donations", label: "Dons, cotisations" },
   ] },
   { id: "education", label: "Éducation", icon: "school", color: "#7CCBC4", subs: [
     { id: "tuition", label: "Frais de scolarité" }, { id: "supplies", label: "Fournitures" }, { id: "courses", label: "Cours, formations" },
@@ -63,7 +62,7 @@ export const DEFAULT_CATEGORIES = [
   ] },
   { id: "income", label: "Revenu", icon: "coin", color: "#8FD19E", subs: [
     { id: "salary", label: "Salaire" }, { id: "bonus", label: "Prime" }, { id: "freelance", label: "Freelance, vente" },
-    { id: "rental", label: "Location" }, { id: "gift", label: "Cadeau reçu" }, { id: "refund", label: "Remboursement reçu" },
+    { id: "rental", label: "Location" }, { id: "gift", label: "Cadeau reçu" }, { id: "received", label: "Transfert reçu (famille, proches)" },
   ] },
   { id: "other", label: "Autre", icon: "dots", color: "#B8ADA2", subs: [] },
 ];

@@ -129,7 +129,7 @@ export default function WelcomeModal({ customCategories, onAddCategory, onDelete
   return (
     <Sheet title="Tes catégories">
       <div className="stack">
-        <p className="sentence">Les catégories courantes sont déjà là. Ajoute celles qui te ressemblent : église, famille, Jirama… C'est facultatif.</p>
+        <p className="sentence">Les catégories courantes sont déjà là. Ajoute celles qui te ressemblent : animaux, projets, voiture… C'est facultatif.</p>
 
         <form onSubmit={addCategory} className="stack" style={{ gap: 10 }}>
           <div style={{ display: "flex", gap: 8 }}>

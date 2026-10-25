@@ -1,7 +1,7 @@
 // Onglet "Opérations" : liste groupée par jour, filtres et recherche
 import { useState } from "react";
 import { IconSearch, IconPlus } from "@tabler/icons-react";
-import { monthOf, byDateDesc, formatMonth, formatDayHeading, formatCurrency, todayMG, expenseOf, incomeOf } from "../lib/finance.js";
+import { monthOf, byDateDesc, formatMonth, formatDayHeading, formatCurrency, todayMG, expenseOf, incomeOf, categoryLabelOf } from "../lib/finance.js";
 import MonthPicker from "./MonthPicker.jsx";
 import TransactionRow from "./TransactionRow.jsx";
 import { EmptyState } from "./ui.jsx";
@@ -30,7 +30,7 @@ export default function TransactionsView({ transactions, categories, sources, mo
     .filter(t => filter === "all" || t.type === filter)
     .filter(t => {
       if (!query) return true;
-      const category = categories.find(c => c.id === t.category)?.label || "";
+      const category = categoryLabelOf(categories, t); // catégorie et sous-catégorie
       return normalize(t.label).includes(query)
         || normalize(category).includes(query)
         || (digits && String(t.amount).includes(digits));

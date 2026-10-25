@@ -1,6 +1,6 @@
 // Une ligne d'opération (dépense, revenu ou transfert). La toucher l'ouvre pour la modifier.
 import { IconArrowsLeftRight, IconRepeat } from "@tabler/icons-react";
-import { formatCurrency, formatDate } from "../lib/finance.js";
+import { formatCurrency, formatDate, categoryLabelOf } from "../lib/finance.js";
 import { Icon } from "../lib/icons.jsx";
 
 export default function TransactionRow({ tx, categories, sources, onOpen, showDate }) {
@@ -11,7 +11,7 @@ export default function TransactionRow({ tx, categories, sources, onOpen, showDa
 
   const subtitle = isTransfer
     ? `${source?.label} vers ${sourceOf(tx.to)?.label}${tx.fee ? `, frais ${formatCurrency(tx.fee)}` : ""}`
-    : `${category?.label || "Sans catégorie"}, ${source?.label}`;
+    : `${categoryLabelOf(categories, tx) || "Sans catégorie"}, ${source?.label}`;
   const sign = tx.type === "income" ? "+" : tx.type === "expense" ? "−" : "";
 
   return (

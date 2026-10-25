@@ -171,7 +171,7 @@ export function CategoryPicker({ categories, value, onChange }) {
           onClick={() => onChange(c.id)}
         >
           <span className="choice-icon"><Icon item={c} size={24} /></span>
-          <span className="choice-title ellipsis">{c.label}</span>
+          <span className="choice-title two-lines">{c.label}</span>
         </button>
       ))}
     </div>

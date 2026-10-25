@@ -6,7 +6,7 @@ import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
 import { IconHome, IconList, IconPlus, IconUsers, IconSettings, IconSun, IconMoon, IconCloudOff, IconCloudUpload } from "@tabler/icons-react";
 import { db, auth } from "./firebaseConfig.js";
 import {
-  DEFAULT_CATEGORIES, CATEGORY_COLORS, EMPTY_DATA, SOURCES, SUGGESTED_SOURCES,
+  CATEGORY_COLORS, EMPTY_DATA, SOURCES, SUGGESTED_SOURCES, categoriesOf, categoryUsesOf, removeCategoryChanges, removeSubcategoryChanges,
   hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyRecurring, monthOf, todayMG, toCSV, downloadFile,
 } from "./lib/finance.js";
 import { resolveTheme } from "./lib/appearance.js";
@@ -18,6 +18,7 @@ import TransactionForm from "./components/TransactionForm.jsx";
 import AccountsSheet from "./components/AccountsSheet.jsx";
 import BudgetsSheet from "./components/BudgetsSheet.jsx";
 import RecurringSheet from "./components/RecurringSheet.jsx";
+import CategoriesSheet from "./components/CategoriesSheet.jsx";
 import WelcomeModal from "./components/WelcomeModal.jsx";
 import ColorButton from "./components/ColorButton.jsx";
 import { Sheet, Field, ConfirmDialog } from "./components/ui.jsx";
@@ -43,7 +44,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
   const [tab, setTab] = useState("dashboard");
   const [month, setMonth] = useState(() => monthOf(todayMG()));
   const [txForm, setTxForm] = useState(null);       // null = fermé, {} = nouvelle opération, opération = modification
-  const [sheet, setSheet] = useState(null);         // "accounts" | "budgets" | "recurring"
+  const [sheet, setSheet] = useState(null);         // "accounts" | "budgets" | "recurring" | "categories"
   const [txToDelete, setTxToDelete] = useState(null);
   const [showWelcome, setShowWelcome] = useState(false);
   const [showReset, setShowReset] = useState(false);
@@ -54,7 +55,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
   const [online, setOnline] = useState(navigator.onLine);
   const recurringChecked = useRef(false);
 
-  const allCategories = [...DEFAULT_CATEGORIES, ...data.customCategories];
+  const allCategories = categoriesOf(data);
   const sources = sourceBalancesOf(data);
 
   const showToast = (message, kind = "info") => {
@@ -152,6 +153,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         label: tx.label,
         amount: tx.amount,
         category: tx.category,
+        ...(tx.subcategory && { subcategory: tx.subcategory }),
         type: tx.type,
         source: tx.source,
         day: parseInt(tx.date.slice(8, 10)),
@@ -224,7 +226,12 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
   };
 
   const deleteCustomCategory = (id) => {
-    update({ customCategories: data.customCategories.filter(c => c.id !== id) });
+    update(removeCategoryChanges(data, id));
+  };
+
+  const addSubcategory = (categoryId, label) => {
+    const subs = data.customSubcategories[categoryId] || [];
+    update({ customSubcategories: { ...data.customSubcategories, [categoryId]: [...subs, { id: "sub_" + Date.now(), label }] } });
   };
 
   // fields : soldes et comptes de base masqués ; newSources : comptes à créer (Airtel Money, autre...)
@@ -327,6 +334,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
             email={auth.currentUser?.email}
             recurringCount={data.recurring.length}
             budgetCount={Object.keys(data.budgets).length}
+            customCategoryCount={data.customCategories.length + Object.values(data.customSubcategories).flat().length}
             appearance={appearance}
             onAppearanceChange={onAppearanceChange}
             onOpen={setSheet}
@@ -375,6 +383,17 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
       )}
       {sheet === "budgets" && (
         <BudgetsSheet categories={allCategories} budgets={data.budgets} onSave={budgets => { update({ budgets }); setSheet(null); showToast("Budgets enregistrés."); }} onClose={() => setSheet(null)} />
+      )}
+      {sheet === "categories" && (
+        <CategoriesSheet
+          categories={allCategories}
+          usesOf={(categoryId, subId) => categoryUsesOf(data, categoryId, subId)}
+          onAddCategory={category => { addCustomCategory(category); showToast(`« ${category.label} » ajoutée.`); }}
+          onDeleteCategory={id => { deleteCustomCategory(id); showToast("Catégorie retirée."); }}
+          onAddSubcategory={addSubcategory}
+          onDeleteSubcategory={(categoryId, subId) => { update(removeSubcategoryChanges(data, categoryId, subId)); showToast("Sous-catégorie retirée."); }}
+          onClose={() => setSheet(null)}
+        />
       )}
       {sheet === "recurring" && (
         <RecurringSheet

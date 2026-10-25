@@ -576,6 +576,15 @@ button {
   font-size: 11px;
   font-weight: 600;
   max-width: 100%;
+  line-height: 1.2;
+}
+
+/* Noms de catégorie longs ("Famille et dons") : sur deux lignes plutôt que coupés */
+.choice.vertical .choice-title.two-lines {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .check {
@@ -833,6 +842,56 @@ button {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
+}
+
+/* Puces sur plusieurs lignes (sous-catégories) */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Sous-catégorie affichée (non cliquable) ; "custom" = ajoutée à la main, avec sa croix pour la retirer */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.chip.custom {
+  padding-right: 4px;
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+  color: var(--c);
+}
+
+.chip.custom button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+}
+
+/* Catégories dépliables dans "Catégories" */
+.category-row + .category-row {
+  border-top: 1px solid var(--line);
+}
+
+.category-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 0 16px 48px;
 }
 
 .month-nav {

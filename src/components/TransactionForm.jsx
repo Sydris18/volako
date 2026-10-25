@@ -20,6 +20,7 @@ const initialForm = (tx, sources) => ({
   label: tx?.label || "",
   amount: tx ? String(tx.amount) : "",
   category: tx?.category || "food",
+  subcategory: tx?.subcategory || null,
   date: tx?.date || todayMG(),
   source: tx?.source || (sources.some(s => s.id === "cash") ? "cash" : sources[0]?.id),
   to: tx?.to || sources.find(s => s.id !== (tx?.source || "cash"))?.id || sources[0]?.id,
@@ -47,6 +48,7 @@ export default function TransactionForm({ transaction, sources, categories, onSu
       ...f,
       type,
       category: type === "income" ? "income" : (f.category === "income" ? "food" : f.category),
+      subcategory: (type === "income") === (f.type === "income") ? f.subcategory : null,
       to: f.to === f.source ? otherSource(f.source) : f.to, // un transfert va vers un autre compte
     }));
     setError("");
@@ -75,6 +77,7 @@ export default function TransactionForm({ transaction, sources, categories, onSu
       tx.fee = parseInt(form.fee) || 0;
     } else {
       tx.category = form.category;
+      if (form.subcategory) tx.subcategory = form.subcategory;
     }
     if (transaction?.recurringId) tx.recurringId = transaction.recurringId;
 
@@ -86,6 +89,7 @@ export default function TransactionForm({ transaction, sources, categories, onSu
   const visibleCategories = categories.filter(c =>
     form.type === "income" ? c.id === "income" || c.id === "other" : c.id !== "income"
   );
+  const subs = categories.find(c => c.id === form.category)?.subs || [];
   const submitLabel = isEdit
     ? "Enregistrer"
     : { expense: "Ajouter la dépense", income: "Ajouter le revenu", transfer: "Ajouter le transfert" }[form.type];
@@ -112,7 +116,31 @@ export default function TransactionForm({ transaction, sources, categories, onSu
 
         {!isTransfer && (
           <Field label="Catégorie">
-            <CategoryPicker categories={visibleCategories} value={form.category} onChange={v => set("category", v)} />
+            <CategoryPicker
+              categories={visibleCategories}
+              value={form.category}
+              onChange={v => setForm(f => ({ ...f, category: v, subcategory: v === f.category ? f.subcategory : null }))}
+            />
+          </Field>
+        )}
+
+        {/* Sous-catégorie facultative : un second appui sur la puce choisie la retire */}
+        {!isTransfer && subs.length > 0 && (
+          <Field label="Précise (facultatif)">
+            <div className="chips" role="radiogroup" aria-label="Sous-catégorie">
+              {subs.map(s => (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={form.subcategory === s.id}
+                  className={`filter ${form.subcategory === s.id ? "active" : ""}`}
+                  onClick={() => set("subcategory", form.subcategory === s.id ? null : s.id)}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
           </Field>
         )}
 

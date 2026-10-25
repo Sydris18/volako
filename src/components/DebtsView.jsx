@@ -42,7 +42,9 @@ function DebtForm({ debt, onSubmit, onToggleSettled, onDelete, onClose }) {
     <Sheet title={debt ? "Modifier la dette" : "Nouvelle dette"} onClose={onClose}>
       <form onSubmit={submit} className="stack" noValidate>
         <Segmented label="Sens" options={DIRECTIONS} value={form.direction} onChange={v => set("direction", v)} />
-        <AmountField value={form.amount} onChange={v => set("amount", v)} autoFocus={!debt} />
+        <Field label="Montant" htmlFor="debt-amount">
+          <AmountField id="debt-amount" value={form.amount} onChange={v => set("amount", v)} />
+        </Field>
         <Field label={form.direction === "lent" ? "Prêté à" : "Emprunté à"} htmlFor="debt-person">
           <input id="debt-person" className="input" value={form.person} onChange={e => set("person", e.target.value)} placeholder="Rado" autoComplete="off" />
         </Field>

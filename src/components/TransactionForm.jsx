@@ -92,7 +92,9 @@ export default function TransactionForm({ transaction, sources, categories, onSu
       <form onSubmit={submit} className="stack" noValidate>
         <Segmented label="Type d'opération" options={TYPES} value={form.type} onChange={changeType} />
 
-        <AmountField value={form.amount} onChange={v => set("amount", v)} autoFocus={!isEdit} />
+        <Field label="Montant" htmlFor="tx-amount">
+          <AmountField id="tx-amount" value={form.amount} onChange={v => set("amount", v)} />
+        </Field>
 
         <Field label={isTransfer ? "Libellé (facultatif)" : "C'était quoi ?"} htmlFor="tx-label">
           <input

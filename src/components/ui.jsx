@@ -93,21 +93,22 @@ export function MoneyInput({ id, value, onChange, placeholder = "0" }) {
   );
 }
 
-// Gros montant en haut d'un formulaire
-export function AmountField({ value, onChange, autoFocus }) {
+// Montant principal d'un formulaire : un vrai champ, juste plus grand que les autres.
+// Pas de focus automatique : sur mobile, le clavier cacherait les options du formulaire.
+export function AmountField({ id, value, onChange }) {
   return (
-    <div className="amount-field">
+    <div className="input-wrap">
       <input
-        aria-label="Montant"
+        id={id}
+        className="input input-amount"
         type="text"
         inputMode="numeric"
         autoComplete="off"
-        autoFocus={autoFocus}
         value={spaced(value)}
         onChange={e => onChange(digitsOnly(e.target.value))}
         placeholder="0"
       />
-      <span>Ar</span>
+      <span className="input-suffix input-amount-suffix">Ar</span>
     </div>
   );
 }

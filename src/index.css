@@ -442,37 +442,20 @@ button {
   pointer-events: none;
 }
 
-/* Gros montant en haut des formulaires */
-.amount-field {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 6px;
-  padding: 4px 0 8px;
-}
-
-.amount-field input {
-  width: 100%;
-  min-width: 0;
-  max-width: 280px;
-  border: none;
-  background: none;
-  outline: none;
-  text-align: right;
-  font-size: 42px;
+/* Montant principal des formulaires : un champ normal, en plus grand */
+.input-amount {
+  height: 58px;
+  font-size: 24px;
   font-weight: 800;
 }
 
-.amount-field input::placeholder {
-  color: var(--ink-4);
+.input-wrap .input-amount {
+  padding-right: 52px;
 }
 
-.amount-field span {
-  flex: 0 0 auto;
-  min-width: 80px;
-  font-size: 22px;
+.input-amount-suffix {
+  font-size: 18px;
   font-weight: 700;
-  color: var(--ink-3);
 }
 
 /* Choix exclusif (Dépense / Revenu / Transfert...) */

@@ -1,18 +1,20 @@
 // Listes d'achats (courses, rentrée scolaire, fête...) : on coche au fil des achats,
 // puis "J'ai fini" propose d'enregistrer la dépense avec le total des articles cochés.
+// Les prix payés sont retenus (data.shoppingPrices) et proposés aux courses suivantes.
 import { useState } from "react";
 import { IconPlus, IconTrash, IconCheck, IconChevronLeft, IconChevronRight, IconShoppingCart, IconPencil } from "@tabler/icons-react";
-import { formatCurrency, shoppingTotalsOf } from "../lib/finance.js";
+import { formatCurrency, shoppingTotalsOf, itemKey } from "../lib/finance.js";
 import { MoneyInput, ConfirmDialog, EmptyState } from "./ui.jsx";
 
-function AddItemForm({ onAdd }) {
+function AddItemForm({ prices, onAdd }) {
   const [item, setItem] = useState({ label: "", qty: "1", price: "" });
   const [error, setError] = useState("");
 
   const submit = (e) => {
     e.preventDefault();
     if (!item.label.trim()) return setError("Écris ce qu'il faut acheter.");
-    onAdd({ id: Date.now(), label: item.label.trim(), qty: parseInt(item.qty) || 1, price: parseInt(item.price) || 0, checked: false });
+    const known = prices[itemKey(item.label)] || 0;
+    onAdd({ id: Date.now(), label: item.label.trim(), qty: parseInt(item.qty) || 1, price: parseInt(item.price) || known, checked: false });
     setItem({ label: "", qty: "1", price: "" });
     setError("");
   };
@@ -23,7 +25,12 @@ function AddItemForm({ onAdd }) {
         className="input"
         aria-label="Article"
         value={item.label}
-        onChange={e => { setItem(i => ({ ...i, label: e.target.value })); setError(""); }}
+        onChange={e => {
+          const label = e.target.value;
+          // Article déjà acheté : son dernier prix est proposé
+          setItem(i => ({ ...i, label, price: i.priceTyped ? i.price : String(prices[itemKey(label)] || "") }));
+          setError("");
+        }}
         placeholder="Riz, huile, savon…"
         autoComplete="off"
         style={{ height: 46 }}
@@ -38,7 +45,7 @@ function AddItemForm({ onAdd }) {
           style={{ width: 64, height: 46, textAlign: "center", flexShrink: 0 }}
         />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <MoneyInput ariaLabel="Prix à l'unité (facultatif)" value={item.price} onChange={v => setItem(i => ({ ...i, price: v }))} placeholder="Prix (facultatif)" />
+          <MoneyInput ariaLabel="Prix à l'unité (facultatif)" value={item.price} onChange={v => setItem(i => ({ ...i, price: v, priceTyped: Boolean(v) }))} placeholder="Prix (facultatif)" />
         </div>
         <button type="submit" className="btn btn-primary" aria-label="Ajouter l'article" style={{ width: 46, height: 46, padding: 0, flexShrink: 0 }}>
           <IconPlus size={22} />
@@ -49,7 +56,7 @@ function AddItemForm({ onAdd }) {
   );
 }
 
-function ListDetail({ list, onChange, onBack, onFinish, onDelete }) {
+function ListDetail({ list, prices, onChange, onBack, onFinish, onDelete }) {
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(list.label);
   const { total, checked, checkedCount } = shoppingTotalsOf(list);
@@ -83,7 +90,7 @@ function ListDetail({ list, onChange, onBack, onFinish, onDelete }) {
       </p>
 
       <div className="section stack" style={{ gap: 12 }}>
-        <AddItemForm onAdd={item => setItems([...list.items, item])} />
+        <AddItemForm prices={prices} onAdd={item => setItems([...list.items, item])} />
 
         {ordered.length > 0 && (
           <div className="box" style={{ padding: "0 16px" }}>
@@ -112,6 +119,11 @@ function ListDetail({ list, onChange, onBack, onFinish, onDelete }) {
           </div>
         )}
 
+        <label className="check">
+          <input type="checkbox" checked={Boolean(list.keep)} onChange={e => onChange({ ...list, keep: e.target.checked })} />
+          Garder les articles après les courses (liste de chaque semaine)
+        </label>
+
         {checkedCount > 0 && (
           <button type="button" className="btn btn-primary btn-block" onClick={() => onFinish(list)}>
             <IconShoppingCart size={19} /> J'ai fini, enregistrer la dépense
@@ -127,7 +139,7 @@ function ListDetail({ list, onChange, onBack, onFinish, onDelete }) {
   );
 }
 
-export default function ShoppingView({ lists, onChange, onFinish }) {
+export default function ShoppingView({ lists, prices, onChange, onFinish }) {
   const [openId, setOpenId] = useState(null);
   const [newName, setNewName] = useState("");
   const [toDelete, setToDelete] = useState(null);
@@ -156,6 +168,7 @@ export default function ShoppingView({ lists, onChange, onFinish }) {
     return (
       <>
         <ListDetail
+          prices={prices}
           list={open}
           onChange={list => onChange(lists.map(l => (l.id === list.id ? list : l)))}
           onBack={() => setOpenId(null)}

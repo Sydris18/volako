@@ -1,13 +1,17 @@
 // Onglet "Plus" : apparence, réglages, export et compte
 import {
-  IconCheck, IconWallet, IconTarget, IconRepeat, IconFileSpreadsheet, IconDownload,
+  IconCheck, IconWallet, IconTarget, IconFileSpreadsheet, IconDownload, IconFileTypePdf, IconStar, IconLock,
   IconRotateClockwise, IconLogout, IconChevronRight, IconCategory, IconArrowsExchange,
 } from "@tabler/icons-react";
 import { ACCENTS, THEMES } from "../lib/appearance.js";
+import { formatMonth } from "../lib/finance.js";
 import { BackgroundChoices } from "./ColorButton.jsx";
 import { Segmented } from "./ui.jsx";
 
-export default function MoreView({ email, recurringCount, budgetCount, customCategoryCount, ratesDetail, appearance, onAppearanceChange, onOpen, onExportCSV, onExportJSON, onReset, onLogout }) {
+export default function MoreView({
+  email, budgetCount, customCategoryCount, favoriteCount, ratesDetail, pinEnabled, month, appearance, onAppearanceChange, onOpen,
+  onExportCSV, onExportJSON, onExportPDF, onReset, onLogout,
+}) {
   const groups = [
     {
       title: "Ton argent",
@@ -15,13 +19,14 @@ export default function MoreView({ email, recurringCount, budgetCount, customCat
         { icon: IconWallet, label: "Mes comptes", detail: "Corriger un solde", action: () => onOpen("accounts") },
         { icon: IconCategory, label: "Catégories", detail: customCategoryCount ? `${customCategoryCount} à toi` : "", action: () => onOpen("categories") },
         { icon: IconTarget, label: "Budgets du mois", detail: budgetCount ? `${budgetCount} en cours` : "", action: () => onOpen("budgets") },
-        { icon: IconRepeat, label: "Chaque mois", detail: recurringCount ? String(recurringCount) : "", action: () => onOpen("recurring") },
+        { icon: IconStar, label: "Favoris", detail: favoriteCount ? String(favoriteCount) : "", action: () => onOpen("favorites") },
         { icon: IconArrowsExchange, label: "Convertisseur", detail: ratesDetail, action: () => onOpen("converter") },
       ],
     },
     {
       title: "Tes données",
       rows: [
+        { icon: IconFileTypePdf, label: "Bilan du mois en PDF", detail: formatMonth(month), action: onExportPDF },
         { icon: IconFileSpreadsheet, label: "Exporter pour Excel", detail: "CSV", action: onExportCSV },
         { icon: IconDownload, label: "Télécharger une sauvegarde", detail: "JSON", action: onExportJSON },
       ],
@@ -29,6 +34,7 @@ export default function MoreView({ email, recurringCount, budgetCount, customCat
     {
       title: "Compte",
       rows: [
+        { icon: IconLock, label: "Code de verrouillage", detail: pinEnabled ? "Activé" : "Non", action: () => onOpen("pin") },
         { icon: IconRotateClockwise, label: "Tout effacer et recommencer", danger: true, action: onReset },
         { icon: IconLogout, label: "Se déconnecter", danger: true, action: onLogout },
       ],

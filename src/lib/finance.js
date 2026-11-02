@@ -92,10 +92,10 @@ export const categoryLabelOf = (categories, tx) => {
   return sub ? `${category.label} › ${sub.label}` : category.label;
 };
 
-// Nombre d'opérations et de paiements récurrents rangés dans une catégorie (ou une de ses sous-catégories)
+// Nombre d'opérations, de rappels et de favoris rangés dans une catégorie (ou une de ses sous-catégories)
 export const categoryUsesOf = (data, categoryId, subId) => {
   const match = (t) => t.category === categoryId && (subId === undefined || t.subcategory === subId);
-  return data.transactions.filter(match).length + data.recurring.filter(match).length;
+  return data.transactions.filter(match).length + data.reminders.filter(match).length + data.favorites.filter(match).length;
 };
 
 // Retirer une sous-catégorie ajoutée : les opérations concernées restent dans la catégorie
@@ -112,7 +112,8 @@ export const removeSubcategoryChanges = (data, categoryId, subId) => {
       [categoryId]: (data.customSubcategories?.[categoryId] || []).filter(s => s.id !== subId),
     },
     transactions: data.transactions.map(strip),
-    recurring: data.recurring.map(strip),
+    reminders: data.reminders.map(strip),
+    favorites: data.favorites.map(strip),
   };
 };
 
@@ -143,11 +144,13 @@ export const EMPTY_DATA = {
   customSubcategories: {}, // sous-catégories ajoutées : { idCatégorie: [{ id, label }] }
   customSources: [], // comptes ajoutés par l'utilisateur : { id, label, icon, color, start }
   budgets: {},     // { idCatégorie: montant mensuel }
-  recurring: [],   // modèles de transactions répétées chaque mois
+  recurring: [],   // ancien format des opérations de chaque mois, converti en rappels automatiques (migrateRecurring)
   debts: [],       // prêts et emprunts
   goals: [],       // objectifs d'épargne (voir goalSavedOf)
   reminders: [],   // rappels de paiement (voir advanceReminder)
   shoppingLists: [], // listes d'achats (voir shoppingTotalsOf)
+  shoppingPrices: {}, // dernier prix connu de chaque article : { itemKey: prix }
+  favorites: [],   // opérations favorites, ajoutées en un toucher : { id, label, type, amount, category, subcategory?, source }
 };
 
 /* ---------- Formatage ---------- */
@@ -157,7 +160,12 @@ export const formatNumber = (n) =>
   new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(n).replace(/ /g, " ");
 
 // 4622500 -> "4 622 500 Ar", comme on l'écrit au quotidien
-export const formatCurrency = (n) => `${formatNumber(n)} Ar`;
+// Mode discret (bouton « œil » de l'en-tête) : les montants affichés deviennent « ••• Ar ».
+// Les champs de saisie gardent les vrais chiffres (ils passent par formatNumber).
+let amountsHidden = false;
+export const setAmountsHidden = (hidden) => { amountsHidden = hidden; };
+
+export const formatCurrency = (n) => (amountsHidden ? "••• Ar" : `${formatNumber(n)} Ar`);
 
 export const formatDate = (d) =>
   new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
@@ -230,7 +238,7 @@ export const effectOn = (t, sourceId) => {
 // Un compte est "utilisé" si une opération ou un paiement récurrent passe par lui
 export const usesOfSource = (data, id) =>
   data.transactions.filter(t => t.source === id || t.to === id).length
-  + (data.recurring || []).filter(r => r.source === id).length;
+  + (data.reminders || []).filter(r => r.source === id).length;
 
 // Comptes de base masqués (non cochés à l'accueil, ou retirés dans "Mes comptes").
 // Anciennes données sans ce réglage : on masque ceux à 0 qui n'ont jamais servi.
@@ -329,40 +337,60 @@ export const capitalHistoryOf = (data, endMonth, count = 6) => {
 // Tri : la plus récente d'abord
 export const byDateDesc = (a, b) => b.date.localeCompare(a.date) || b.id - a.id;
 
-/* ---------- Transactions récurrentes ---------- */
+/* ---------- Opérations programmées ---------- */
 
-// Crée les transactions dues depuis le dernier passage (un mois après l'autre).
-// Renvoie les nouvelles données, ou null s'il n'y a rien à créer.
-export const applyRecurring = (data, today) => {
-  const currentMonth = monthOf(today);
+// Les anciens "paiements récurrents" (data.recurring) deviennent des rappels automatiques
+// mensuels. Même identifiant : les opérations déjà créées gardent leur lien (recurringId).
+export const migrateRecurring = (data) => {
+  if (!data.recurring?.length) return null;
+  const converted = data.recurring.map(r => {
+    const ym = shiftMonth(r.lastApplied, 1);
+    return {
+      id: r.id,
+      label: r.label,
+      amount: r.amount,
+      type: r.type,
+      category: r.category,
+      ...(r.subcategory && { subcategory: r.subcategory }),
+      source: r.source,
+      frequency: "monthly",
+      day: r.day,
+      next: `${ym}-${String(Math.min(r.day, daysInMonth(ym))).padStart(2, "0")}`,
+      auto: true,
+    };
+  });
+  return { reminders: [...data.reminders, ...converted], recurring: [] };
+};
+
+// Crée les opérations des rappels automatiques arrivés à échéance (loyer, salaire...),
+// en rattrapant les mois manqués. Renvoie null s'il n'y a rien à faire.
+export const applyScheduled = (data, today) => {
+  const migrated = migrateRecurring(data);
+  const base = migrated ? { ...data, ...migrated } : data;
   const created = [];
 
-  const recurring = data.recurring.map(r => {
-    const updated = { ...r };
-    let next = shiftMonth(r.lastApplied, 1);
-    while (next <= currentMonth) {
-      const day = String(Math.min(r.day, daysInMonth(next))).padStart(2, "0");
-      const date = `${next}-${day}`;
-      if (date > today) break;
+  const reminders = base.reminders.map(r => {
+    if (!r.auto || r.done) return r;
+    let current = r;
+    while (!current.done && current.next <= today) {
       created.push({
         id: Date.now() + created.length,
         label: r.label,
         amount: r.amount,
+        type: r.type || "expense",
         category: r.category,
         ...(r.subcategory && { subcategory: r.subcategory }),
-        type: r.type,
         source: r.source,
-        date,
+        date: current.next,
         recurringId: r.id,
       });
-      updated.lastApplied = next;
-      next = shiftMonth(next, 1);
+      current = advanceReminder(current);
     }
-    return updated;
+    return current;
   });
 
-  if (created.length === 0) return null;
-  return { ...data, recurring, transactions: [...created, ...data.transactions] };
+  if (!migrated && created.length === 0) return null;
+  return { ...base, reminders, transactions: [...created, ...base.transactions] };
 };
 
 /* ---------- Objectifs ---------- */
@@ -383,7 +411,8 @@ export const goalMonthlyEffortOf = (goal, today) => {
 
 /* ---------- Rappels ---------- */
 
-// Un rappel : { id, label, amount?, category?, subcategory?, source?, frequency, next, day, done? }.
+// Un rappel : { id, label, amount?, type?, category?, subcategory?, source?, frequency, next, day, done?, auto? }.
+// `auto` : l'opération est créée toute seule à la date (ancien "Chaque mois"), sans bouton "Payer".
 // `day` garde le jour choisi au départ : un rappel du 31 revient le 30 ou le 28 selon le mois.
 export const REMINDER_FREQUENCIES = [
   { id: "once", label: "Une fois" },
@@ -407,7 +436,7 @@ export const advanceReminder = (r) => {
 // Rappels à payer dans les `days` prochains jours (ou en retard), du plus urgent au moins urgent
 export const upcomingReminders = (reminders, today, days = 7) =>
   reminders
-    .filter(r => !r.done && daysBetween(today, r.next) <= days)
+    .filter(r => !r.done && !r.auto && daysBetween(today, r.next) <= days)
     .sort((a, b) => a.next.localeCompare(b.next));
 
 // "En retard de 2 jours", "Aujourd'hui", "Demain", "Dans 5 jours", "Le 12 nov."
@@ -429,6 +458,37 @@ export const shoppingTotalsOf = (list) => {
     total: list.items.reduce((s, i) => s + cost(i), 0),
     checked: list.items.filter(i => i.checked).reduce((s, i) => s + cost(i), 0),
     checkedCount: list.items.filter(i => i.checked).length,
+  };
+};
+
+// Mémoire des prix : "Riz (kapoaka)" et "riz (Kapoaka) " donnent la même clé
+export const itemKey = (label) => label.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+/* ---------- Dettes ---------- */
+
+// Une dette : { id, direction, person, amount, date, note, settled, payments?: [{ id, date, amount }] }
+export const debtRemainingOf = (debt) => Math.max(debt.amount - (debt.payments || []).reduce((s, p) => s + p.amount, 0), 0);
+
+/* ---------- Bilan d'un mois ---------- */
+
+// Ce qui est entré, sorti, la comparaison avec le mois d'avant et les dépenses par catégorie
+export const monthReportOf = (data, categories, month) => {
+  const txs = data.transactions.filter(t => monthOf(t.date) === month);
+  const prev = totalsOf(data.transactions.filter(t => monthOf(t.date) === shiftMonth(month, -1)));
+  const { income, expenses } = totalsOf(txs);
+  const totals = categoryTotalsOf(txs);
+  const byCategory = Object.entries(totals)
+    .map(([id, amount]) => ({ category: categories.find(c => c.id === id), amount }))
+    .sort((a, b) => b.amount - a.amount);
+  return {
+    month,
+    count: txs.length,
+    income,
+    expenses,
+    net: income - expenses,
+    change: prev.expenses > 0 ? Math.round(((expenses - prev.expenses) / prev.expenses) * 100) : null,
+    top: byCategory[0] || null,
+    byCategory,
   };
 };
 

@@ -34,7 +34,7 @@ export default function SuiviView({ section, onSectionChange, data, categories, 
         />
       )}
       {section === "shopping" && (
-        <ShoppingView lists={data.shoppingLists} onChange={shoppingLists => update({ shoppingLists })} onFinish={onFinishShopping} />
+        <ShoppingView lists={data.shoppingLists} prices={data.shoppingPrices} onChange={shoppingLists => update({ shoppingLists })} onFinish={onFinishShopping} />
       )}
       {section === "debts" && <DebtsView debts={data.debts} onChange={debts => update({ debts })} />}
     </div>

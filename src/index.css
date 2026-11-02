@@ -787,6 +787,10 @@ button {
   top: 14px;
   left: calc(var(--app-side) + 16px);
   right: calc(var(--app-side) + 16px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 12px 16px;
   border-radius: 16px;
   font-size: 14px;
@@ -800,6 +804,18 @@ button {
 .toast.error {
   background: var(--expense);
   color: #FFFFFF;
+}
+
+/* Bouton dans le message ("Annuler") */
+.toast-action {
+  flex-shrink: 0;
+  border: none;
+  border-radius: 10px;
+  padding: 6px 12px;
+  background: color-mix(in srgb, var(--bg) 18%, transparent);
+  color: inherit;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .search {
@@ -1213,14 +1229,16 @@ button {
 /* ---------- Fond décoratif (Plus → Apparence) : <html data-bg="halo|blobs|gradient|rings"> ----------
    Chaque fond est un dégradé rangé dans --deco. Il est peint derrière le contenu de l'appli
    (.app-shell::before) et dans les aperçus du réglage (.bg-thumb), avec la couleur choisie. */
-.app-shell > header,
-.app-shell > main {
-  position: relative;
+/* Le fond passe sous tout le contenu (z-index -1 dans le contexte isolé de .app-shell),
+   y compris l'écran de connexion et l'écran du code */
+.app-shell {
+  isolation: isolate;
 }
 
 [data-bg] .app-shell::before {
   content: "";
   position: absolute;
+  z-index: -1;
   top: 0;
   left: 0;
   right: 0;
@@ -1324,4 +1342,173 @@ button {
   transform: scale(0.15);
   transform-origin: 0 0;
   background: var(--deco, none);
+}
+
+/* Texte d'accueil de l'écran de connexion ("Salama !") */
+.greeting {
+  font-size: 14px;
+  color: var(--ink-3);
+}
+
+/* Favoris de l'accueil : une ligne de puces qui défile */
+.quick-add {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -20px 10px;
+  padding: 0 20px;
+}
+
+.quick-add .filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+/* Catégorie dépliable dans "Où part ton argent" */
+.cat-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.cat-row:disabled {
+  cursor: default;
+}
+
+.sub-totals {
+  margin: 8px 0 2px 29px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+
+.sub-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--ink-3);
+  padding: 3px 0;
+}
+
+.sub-total span:last-child {
+  color: var(--ink-2);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Filtres compte et catégorie (Opérations) */
+.select-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.select {
+  height: 40px;
+  padding: 0 10px;
+  font-size: 14px;
+  appearance: auto;
+}
+
+/* Code de verrouillage */
+.pin-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding: 32px 24px;
+}
+
+.pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.pin-dots {
+  display: flex;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.pin-dots span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--ink-4);
+}
+
+.pin-dots span.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.pin-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 72px);
+  gap: 12px;
+}
+
+.pin-key {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: none;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.pin-key:active {
+  background: var(--surface-2);
+}
+
+/* Bilan du mois à imprimer (src/lib/report.js) : invisible à l'écran, seul imprimé */
+#print-report {
+  display: none;
+}
+
+@media print {
+  body > *:not(#print-report) {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  #print-report {
+    display: block;
+    color: #1d1d1b;
+    font-family: system-ui, sans-serif;
+    font-size: 12px;
+  }
+
+  #print-report h1 { font-size: 20px; margin: 0 0 4px; }
+  #print-report h2 { font-size: 14px; margin: 20px 0 6px; }
+  #print-report .muted { color: #74746d; }
+  #print-report .totals { display: flex; gap: 16px; margin-top: 12px; }
+  #print-report .totals div { border: 1px solid #e2e2df; border-radius: 8px; padding: 8px 12px; }
+  #print-report .totals strong { display: block; font-size: 15px; margin-top: 2px; }
+  #print-report table { width: 100%; border-collapse: collapse; }
+  #print-report td, #print-report th { text-align: left; padding: 5px 4px; border-bottom: 1px solid #ececea; }
+  #print-report th { font-size: 10px; color: #74746d; font-weight: 600; }
+  #print-report .num { text-align: right; white-space: nowrap; }
 }

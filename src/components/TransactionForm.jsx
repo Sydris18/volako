@@ -26,6 +26,7 @@ const initialForm = (tx, sources) => ({
   to: tx?.to || sources.find(s => s.id !== (tx?.source || "cash"))?.id || sources[0]?.id,
   fee: tx?.fee ? String(tx.fee) : "",
   repeat: false,
+  favorite: false,
 });
 
 // `initial` : valeurs proposées pour une nouvelle opération (rappel payé, courses terminées)
@@ -36,9 +37,11 @@ export default function TransactionForm({ transaction, initial, sources, categor
   // Un transfert demande au moins deux comptes
   const types = sources.length > 1 ? TYPES : TYPES.filter(t => t.id !== "transfer");
   const [error, setError] = useState("");
+  const [canForce, setCanForce] = useState(false); // découvert : proposer "Enregistrer quand même"
   const set = (field, value) => {
     setForm(f => ({ ...f, [field]: value }));
     setError("");
+    setCanForce(false);
   };
 
   const isTransfer = form.type === "transfer";
@@ -59,7 +62,7 @@ export default function TransactionForm({ transaction, initial, sources, categor
     setForm(f => ({ ...f, source, to: f.to === source ? otherSource(source) : f.to }));
   };
 
-  const submit = (e) => {
+  const submit = (e, force = false) => {
     e.preventDefault();
     const amount = parseInt(form.amount);
     if (!amount) return setError("Indique le montant.");
@@ -82,9 +85,12 @@ export default function TransactionForm({ transaction, initial, sources, categor
     }
     if (transaction?.recurringId) tx.recurringId = transaction.recurringId;
 
-    // Le parent renvoie un message si l'opération est refusée (solde insuffisant)
-    const refusal = onSubmit(tx, { repeat: form.repeat && !isTransfer });
-    if (refusal) setError(refusal);
+    // Le parent renvoie { message, canForce } si un compte passerait à découvert
+    const refusal = onSubmit(tx, { repeat: form.repeat && !isTransfer, favorite: form.favorite && !isTransfer, force });
+    if (refusal) {
+      setError(refusal.message);
+      setCanForce(refusal.canForce);
+    }
   };
 
   const visibleCategories = categories.filter(c =>
@@ -165,13 +171,24 @@ export default function TransactionForm({ transaction, initial, sources, categor
         </Field>
 
         {!isTransfer && !isEdit && (
-          <label className="check">
-            <input type="checkbox" checked={form.repeat} onChange={e => set("repeat", e.target.checked)} />
-            Revient chaque mois (loyer, salaire…)
-          </label>
+          <>
+            <label className="check">
+              <input type="checkbox" checked={form.repeat} onChange={e => set("repeat", e.target.checked)} />
+              Revient chaque mois, ajoutée toute seule (loyer, salaire…)
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={form.favorite} onChange={e => set("favorite", e.target.checked)} />
+              Ajouter aux favoris, pour la noter en un toucher depuis l'accueil
+            </label>
+          </>
         )}
 
         {error && <p className="neg small" role="alert">{error}</p>}
+        {canForce && (
+          <button type="button" className="btn btn-secondary btn-block" onClick={e => submit(e, true)}>
+            Enregistrer quand même
+          </button>
+        )}
 
         <button type="submit" className="btn btn-primary btn-block">{submitLabel}</button>
         {isEdit && (

@@ -19,6 +19,8 @@ const normalize = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLo
 export default function TransactionsView({ transactions, categories, sources, month, onMonthChange, onOpenTx, onAdd }) {
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [account, setAccount] = useState("");   // "" = tous les comptes
+  const [category, setCategory] = useState(""); // "" = toutes les catégories
 
   const query = normalize(search.trim());
   const digits = search.replace(/\D/g, "");
@@ -28,6 +30,8 @@ export default function TransactionsView({ transactions, categories, sources, mo
   const list = transactions
     .filter(t => (query ? true : monthOf(t.date) === month))
     .filter(t => filter === "all" || t.type === filter)
+    .filter(t => !account || t.source === account || t.to === account)
+    .filter(t => !category || t.category === category || (category === "fees" && t.type === "transfer" && t.fee))
     .filter(t => {
       if (!query) return true;
       const category = categoryLabelOf(categories, t); // catégorie et sous-catégorie
@@ -65,6 +69,17 @@ export default function TransactionsView({ transactions, categories, sources, mo
             {f.label}
           </button>
         ))}
+      </div>
+
+      <div className="select-row">
+        <select className="input select" value={account} onChange={e => setAccount(e.target.value)} aria-label="Filtrer par compte">
+          <option value="">Tous les comptes</option>
+          {sources.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </select>
+        <select className="input select" value={category} onChange={e => setCategory(e.target.value)} aria-label="Filtrer par catégorie">
+          <option value="">Toutes les catégories</option>
+          {categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+        </select>
       </div>
 
       <div style={{ marginTop: 12 }}>

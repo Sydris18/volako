@@ -73,7 +73,7 @@ function AddAccountForm({ suggestions, onAdd, autoFocus }) {
   );
 }
 
-export default function AccountsSheet({ sources, suggestions, transactions, recurring, startWithAdd, onSave, onAddAccount, onDeleteAccount, onClose }) {
+export default function AccountsSheet({ sources, suggestions, transactions, reminders, startWithAdd, onSave, onAddAccount, onDeleteAccount, onClose }) {
   const [values, setValues] = useState({});  // soldes saisis, seulement pour les comptes touchés
   const [toDelete, setToDelete] = useState(null);
 
@@ -82,7 +82,7 @@ export default function AccountsSheet({ sources, suggestions, transactions, recu
 
   // Un compte utilisé par des opérations ne peut pas être supprimé (elles perdraient leur compte)
   const usesOf = (id) =>
-    transactions.filter(t => t.source === id || t.to === id).length + recurring.filter(r => r.source === id).length;
+    transactions.filter(t => t.source === id || t.to === id).length + reminders.filter(r => r.source === id).length;
 
   const save = (e) => {
     e.preventDefault();

@@ -1,7 +1,9 @@
 // Onglet "Résumé" : l'appli raconte où tu en es, en phrases simples
-import { IconAlertTriangle, IconChevronRight, IconPlus, IconLayoutList, IconLayoutGrid } from "@tabler/icons-react";
+import { useState } from "react";
+import { IconAlertTriangle, IconChevronRight, IconChevronDown, IconPlus, IconLayoutList, IconLayoutGrid, IconStar, IconX } from "@tabler/icons-react";
 import {
   formatCurrency, formatMonth, monthOf, shiftMonth, totalsOf, categoryTotalsOf, capitalHistoryOf, byDateDesc, tone, todayMG, upcomingReminders,
+  goalSavedOf, monthReportOf,
 } from "../lib/finance.js";
 import { Icon } from "../lib/icons.jsx";
 import MonthPicker from "./MonthPicker.jsx";
@@ -10,6 +12,8 @@ import { CapitalChart } from "./Charts.jsx";
 import { EmptyState } from "./ui.jsx";
 import { ReminderRow } from "./RemindersView.jsx";
 import { RatesCard } from "./Rates.jsx";
+
+const REPORT_KEY = "suivi-depenses-bilan-vu"; // dernier bilan mensuel masqué, par appareil
 
 // "octobre 2026" -> "octobre" si c'est l'année en cours
 const monthName = (ym, currentYear) => {
@@ -20,7 +24,12 @@ const monthName = (ym, currentYear) => {
 export default function DashboardView({
   data, sources, categories, month, onMonthChange, onOpenAccounts, onAddAccount, accountsView, onAccountsViewChange,
   onOpenBudgets, onOpenTx, onSeeAll, onAdd, rates, ratesLoading, onOpenConverter, onOpenReminder, onPayReminder,
+  onQuickAdd, onManageFavorites,
 }) {
+  const [openCat, setOpenCat] = useState(null); // catégorie dépliée dans "Où part ton argent"
+  const [reportSeen, setReportSeen] = useState(() => {
+    try { return localStorage.getItem(REPORT_KEY); } catch { return null; }
+  });
   const budgets = data.budgets || {};
   const year = month.slice(0, 4);
 
@@ -46,6 +55,28 @@ export default function DashboardView({
   const recent = [...data.transactions].sort(byDateDesc).slice(0, 3);
   const today = todayMG();
   const dueSoon = upcomingReminders(data.reminders, today);
+
+  // Argent mis de côté pour les objectifs en cours : il est déjà compté dans les comptes
+  const reserved = data.goals.filter(g => goalSavedOf(g) < g.target).reduce((s, g) => s + goalSavedOf(g), 0);
+  const capital = sources.reduce((s, src) => s + src.current, 0);
+
+  // Bilan du mois passé, proposé pendant la première semaine du mois
+  const lastMonth = shiftMonth(monthOf(today), -1);
+  const report = parseInt(today.slice(8, 10)) <= 7 && reportSeen !== lastMonth ? monthReportOf(data, categories, lastMonth) : null;
+  const hideReport = () => {
+    setReportSeen(lastMonth);
+    try { localStorage.setItem(REPORT_KEY, lastMonth); } catch { /* il réapparaîtra */ }
+  };
+
+  // Détail d'une catégorie par sous-catégorie, pour le mois affiché
+  const subTotalsOf = (category) => {
+    const totals = {};
+    monthTxs.filter(t => t.type === "expense" && t.category === category.id)
+      .forEach(t => { totals[t.subcategory || ""] = (totals[t.subcategory || ""] || 0) + t.amount; });
+    return Object.entries(totals)
+      .map(([id, amount]) => ({ id, label: category.subs?.find(s => s.id === id)?.label || "Sans précision", amount }))
+      .sort((a, b) => b.amount - a.amount);
+  };
 
   return (
     <div className="screen">
@@ -91,6 +122,11 @@ export default function DashboardView({
         <button className="link" onClick={onOpenAccounts}>Corriger un solde</button>
         <button className="link" onClick={onAddAccount}><IconPlus size={14} /> Ajouter un compte</button>
       </div>
+      {reserved > 0 && (
+        <p className="hint" style={{ marginTop: 8 }}>
+          Dont {formatCurrency(reserved)} mis de côté pour tes objectifs : il te reste {formatCurrency(capital - reserved)} de libre.
+        </p>
+      )}
 
       {/* Dernières opérations, tous mois confondus */}
       <section className="section">
@@ -98,6 +134,17 @@ export default function DashboardView({
           <h2 className="section-title">Dernières opérations</h2>
           {data.transactions.length > 3 && <button className="link" onClick={onSeeAll}>Tout voir <IconChevronRight size={14} /></button>}
         </div>
+        {/* Favoris : un toucher ajoute l'opération à la date du jour */}
+        {data.favorites.length > 0 && (
+          <div className="quick-add" aria-label="Ajout rapide">
+            {data.favorites.map(f => (
+              <button key={f.id} type="button" className="filter" onClick={() => onQuickAdd(f)}>
+                <IconStar size={13} /> {f.label} <span className="muted">{formatCurrency(f.amount)}</span>
+              </button>
+            ))}
+            <button type="button" className="filter" onClick={onManageFavorites}>Gérer</button>
+          </div>
+        )}
         {recent.length > 0 ? (
           <div className="box" style={{ padding: "0 16px" }}>
             {recent.map(tx => <TransactionRow key={tx.id} tx={tx} categories={categories} sources={sources} onOpen={onOpenTx} showDate />)}
@@ -115,6 +162,27 @@ export default function DashboardView({
           <h2 className="section-title" style={{ marginBottom: 8 }}>À payer bientôt</h2>
           <div className="box" style={{ padding: "0 16px" }}>
             {dueSoon.map(r => <ReminderRow key={r.id} reminder={r} categories={categories} today={today} onOpen={onOpenReminder} onPay={onPayReminder} />)}
+          </div>
+        </section>
+      )}
+
+      {report && report.count > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <h2 className="section-title">Bilan {/^[aeiouéy]/i.test(monthName(lastMonth, year)) ? "d'" : "de "}{monthName(lastMonth, year)}</h2>
+            <button type="button" className="icon-btn" style={{ width: 32, height: 32 }} aria-label="Masquer le bilan" onClick={hideReport}>
+              <IconX size={18} />
+            </button>
+          </div>
+          <div className="box" style={{ padding: "12px 16px" }}>
+            <p className="sentence">
+              Tu as dépensé <strong>{formatCurrency(report.expenses)}</strong>
+              {report.change !== null && report.change !== 0 && <>, soit {Math.abs(report.change)} % {report.change > 0 ? "de plus" : "de moins"} que le mois d'avant</>}.{" "}
+              {report.net >= 0
+                ? <>Tu as gardé <strong className="pos">{formatCurrency(report.net)}</strong> sur tes revenus.</>
+                : <>C'est <strong className="neg">{formatCurrency(-report.net)}</strong> de plus que tes revenus.</>}
+              {report.top?.category && <> Ton plus gros poste : <strong>{report.top.category.label}</strong> ({formatCurrency(report.top.amount)}).</>}
+            </p>
           </div>
         </section>
       )}
@@ -162,19 +230,38 @@ export default function DashboardView({
             {catRows.map(c => {
               const over = c.budget > 0 && c.total > c.budget;
               const ratio = c.budget > 0 ? c.total / c.budget : c.total / maxCat;
+              const open = openCat === c.id;
+              const canOpen = c.total > 0;
               return (
                 <div key={c.id} className="line" style={{ display: "block" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <button
+                    type="button"
+                    className="cat-row"
+                    aria-expanded={canOpen ? open : undefined}
+                    disabled={!canOpen}
+                    onClick={() => setOpenCat(open ? null : c.id)}
+                  >
                     <span style={{ color: tone(c.color), display: "grid" }}><Icon item={c} size={19} /></span>
                     <span className="ellipsis" style={{ flex: 1, color: "var(--ink-2)" }}>{c.label}</span>
                     <span className={`line-value ${over ? "neg" : ""}`}>{formatCurrency(c.total)}</span>
-                  </div>
+                    {canOpen && <IconChevronDown size={16} style={{ color: "var(--ink-4)", transform: open ? "rotate(180deg)" : "none", transition: "transform .2s" }} />}
+                  </button>
                   <div className="progress">
                     <div style={{ width: `${Math.min(ratio, 1) * 100}%`, background: over ? "var(--expense)" : c.color }} />
                   </div>
                   {c.budget > 0 && (
                     <div className="hint" style={{ marginTop: 4 }}>
                       {over ? `Budget prévu : ${formatCurrency(c.budget)}` : `Il reste ${formatCurrency(c.budget - c.total)} sur ${formatCurrency(c.budget)}`}
+                    </div>
+                  )}
+                  {open && (
+                    <div className="sub-totals">
+                      {subTotalsOf(c).map(sub => (
+                        <div key={sub.id} className="sub-total">
+                          <span className="ellipsis">{sub.label}</span>
+                          <span>{formatCurrency(sub.amount)}</span>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>

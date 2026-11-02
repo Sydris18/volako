@@ -2,7 +2,9 @@ import { useState, useEffect } from "react";
 import { auth } from "./firebaseConfig.js";
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "firebase/auth";
 import { useAppearance } from "./lib/appearance.js";
+import { hasPin, removePin, RELOCK_AFTER } from "./lib/pin.js";
 import ExpenseTracker from "./ExpenseTracker.jsx";
+import { PinLock } from "./components/PinLock.jsx";
 
 // Emails Firebase (réinitialisation du mot de passe) en français
 auth.languageCode = "fr";
@@ -18,6 +20,18 @@ function App() {
   const [mode, setMode] = useState("login"); // "login" | "forgot"
   const [resetSent, setResetSent] = useState(false);
   const [sending, setSending] = useState(false);
+  // Code de verrouillage : demandé à l'ouverture, puis après une minute en arrière-plan
+  const [locked, setLocked] = useState(hasPin);
+
+  useEffect(() => {
+    let hiddenAt = null;
+    const onVisibility = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > RELOCK_AFTER && hasPin()) setLocked(true);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -58,7 +72,10 @@ function App() {
     setResetSent(false);
   };
 
+  // Se déconnecter retire aussi le code de cet appareil (le mot de passe sera redemandé)
   const handleLogout = async () => {
+    removePin();
+    setLocked(false);
     await signOut(auth);
   };
 
@@ -114,6 +131,10 @@ function App() {
         )}
       </div>
     );
+  }
+
+  if (locked && hasPin()) {
+    return <PinLock onUnlock={() => setLocked(false)} onForgot={handleLogout} />;
   }
 
   return <ExpenseTracker userId={user.uid} onLogout={handleLogout} appearance={appearance} onAppearanceChange={setAppearance} />;

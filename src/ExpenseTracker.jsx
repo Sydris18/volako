@@ -3,11 +3,11 @@
 import { useState, useEffect, useRef } from "react";
 import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
-import { IconHome, IconList, IconPlus, IconChecklist, IconSettings, IconSun, IconMoon, IconCloudOff, IconCloudUpload } from "@tabler/icons-react";
+import { IconHome, IconList, IconPlus, IconChecklist, IconSettings, IconSun, IconMoon, IconCloudOff, IconCloudUpload, IconEye, IconEyeOff } from "@tabler/icons-react";
 import { db, auth } from "./firebaseConfig.js";
 import {
   CATEGORY_COLORS, EMPTY_DATA, SOURCES, SUGGESTED_SOURCES, categoriesOf, categoryUsesOf, removeCategoryChanges, removeSubcategoryChanges, advanceReminder, daysBetween, shoppingTotalsOf,
-  hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyRecurring, monthOf, todayMG, toCSV, downloadFile, formatCurrency,
+  hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyScheduled, monthOf, todayMG, toCSV, downloadFile, formatCurrency, setAmountsHidden, itemKey,
 } from "./lib/finance.js";
 import { resolveTheme } from "./lib/appearance.js";
 import DashboardView from "./components/DashboardView.jsx";
@@ -19,10 +19,13 @@ import MoreView from "./components/MoreView.jsx";
 import TransactionForm from "./components/TransactionForm.jsx";
 import AccountsSheet from "./components/AccountsSheet.jsx";
 import BudgetsSheet from "./components/BudgetsSheet.jsx";
-import RecurringSheet from "./components/RecurringSheet.jsx";
 import CategoriesSheet from "./components/CategoriesSheet.jsx";
 import WelcomeModal from "./components/WelcomeModal.jsx";
 import ColorButton from "./components/ColorButton.jsx";
+import FavoritesSheet from "./components/FavoritesSheet.jsx";
+import { PinSheet } from "./components/PinLock.jsx";
+import { hasPin } from "./lib/pin.js";
+import { printMonthReport } from "./lib/report.js";
 import { Sheet, Field, ConfirmDialog } from "./components/ui.jsx";
 
 const TABS = [
@@ -40,7 +43,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
   // null = fermé, {} = nouvelle opération, opération = modification,
   // { initial, after } = nouvelle opération préremplie, avec une suite une fois enregistrée (rappel payé, courses finies)
   const [txForm, setTxForm] = useState(null);
-  const [sheet, setSheet] = useState(null);         // "accounts" | "budgets" | "recurring" | "categories" | "converter"
+  const [sheet, setSheet] = useState(null);         // "accounts" | "budgets" | "categories" | "converter" | "favorites"
   const [suiviSection, setSuiviSection] = useState("goals");
   const [txToDelete, setTxToDelete] = useState(null);
   const [showWelcome, setShowWelcome] = useState(false);
@@ -50,18 +53,28 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
   const [toast, setToast] = useState(null);
   const [pendingSaves, setPendingSaves] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
+  const [pinEnabled, setPinEnabled] = useState(hasPin);
   const recurringChecked = useRef(false);
+  // Dernières données connues, pour "Annuler" depuis un message affiché quelques secondes plus tard
+  const dataRef = useRef(data);
+  dataRef.current = data;
+
+  // Mode discret : formatCurrency affiche "••• Ar" pendant tout le rendu
+  setAmountsHidden(Boolean(appearance.discreet));
 
   const allCategories = categoriesOf(data);
   const sources = sourceBalancesOf(data);
   const capital = sources.reduce((sum, src) => sum + src.current, 0);
   const { rates, loading: ratesLoading } = useRates();
   // Rappels à payer aujourd'hui ou en retard : pastille sur l'onglet Suivi
-  const dueCount = data.reminders.filter(r => !r.done && daysBetween(todayMG(), r.next) <= 0).length;
+  const dueCount = data.reminders.filter(r => !r.done && !r.auto && daysBetween(todayMG(), r.next) <= 0).length;
 
-  const showToast = (message, kind = "info") => {
-    setToast({ message, kind });
-    setTimeout(() => setToast(null), 3500);
+  // Message en haut de l'écran ; `action` = { label, run } ajoute un bouton (ex. "Annuler")
+  const toastTimer = useRef(null);
+  const showToast = (message, kind = "info", action = null) => {
+    clearTimeout(toastTimer.current);
+    setToast({ message, kind, action });
+    toastTimer.current = setTimeout(() => setToast(null), action ? 6000 : 3500);
   };
 
   // Indicateur "hors ligne"
@@ -111,12 +124,12 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         setLoaded(true);
 
         // Une seule fois par ouverture, sur les données à jour du serveur :
-        // créer les opérations récurrentes du mois si besoin
+        // créer les opérations des rappels automatiques arrivés à échéance
         if (!recurringChecked.current && !fromCache) {
           recurringChecked.current = true;
-          const withRecurring = applyRecurring(loadedData, todayMG());
-          if (withRecurring) {
-            saveData(withRecurring);
+          const withScheduled = applyScheduled(loadedData, todayMG());
+          if (withScheduled) {
+            saveData(withScheduled);
             return;
           }
         }
@@ -136,57 +149,99 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
 
   /* ---------- Opérations ---------- */
 
-  // Renvoie un message d'erreur si l'opération est refusée (affiché dans le formulaire)
-  const submitTransaction = (tx, { repeat }) => {
+  // Renvoie { message, canForce } si l'opération met un compte à découvert (affiché dans le formulaire).
+  // force : l'utilisateur confirme quand même ("Enregistrer quand même").
+  // repeat : un rappel automatique la recrée chaque mois ; favorite : elle rejoint les favoris.
+  const submitTransaction = (tx, { repeat, force, favorite }) => {
     const exists = data.transactions.some(t => t.id === tx.id);
     const replaced = exists
       ? data.transactions.map(t => (t.id === tx.id ? tx : t))
       : [tx, ...data.transactions];
 
-    // Refuser si un compte passe sous zéro
     const overdrawn = overdrawnAccounts(data, replaced);
-    if (overdrawn.length > 0) return overdrawnMessage(overdrawn);
+    if (overdrawn.length > 0 && !force) return { message: overdrawnMessage(overdrawn), canForce: true };
 
-    let recurring = data.recurring;
+    let reminders = data.reminders;
     if (repeat) {
-      const model = {
+      const auto = {
         id: Date.now() + 1,
         label: tx.label,
         amount: tx.amount,
+        type: tx.type,
         category: tx.category,
         ...(tx.subcategory && { subcategory: tx.subcategory }),
-        type: tx.type,
         source: tx.source,
+        frequency: "monthly",
         day: parseInt(tx.date.slice(8, 10)),
-        lastApplied: monthOf(tx.date), // ce mois-ci est déjà créé
+        next: tx.date,
+        auto: true,
       };
-      recurring = [...recurring, model];
-      tx = { ...tx, recurringId: model.id };
+      reminders = [...reminders, advanceReminder(auto)]; // ce mois-ci est déjà créé : prochaine fois le mois suivant
+      tx = { ...tx, recurringId: auto.id };
     }
     const transactions = exists
       ? data.transactions.map(t => (t.id === tx.id ? tx : t))
       : [tx, ...data.transactions];
 
-    // Suite d'une opération préremplie, dans la même sauvegarde
-    const after = txForm?.after;
     const extra = {};
-    if (after?.reminderId) {
-      extra.reminders = data.reminders.map(r => (r.id === after.reminderId ? advanceReminder(r) : r));
-    }
-    if (after?.listId) {
-      extra.shoppingLists = data.shoppingLists.map(l => (l.id === after.listId ? { ...l, items: l.items.filter(i => !i.checked) } : l));
+    if (favorite) {
+      const model = { id: Date.now() + 2, label: tx.label, type: tx.type, amount: tx.amount, category: tx.category, source: tx.source };
+      if (tx.subcategory) model.subcategory = tx.subcategory;
+      extra.favorites = [...data.favorites, model];
     }
 
-    update({ transactions, recurring, ...extra });
+    // Suite d'une opération préremplie, dans la même sauvegarde
+    const after = txForm?.after;
+    const list = after?.listId && data.shoppingLists.find(l => l.id === after.listId);
+    if (after?.reminderId) {
+      reminders = reminders.map(r => (r.id === after.reminderId ? advanceReminder(r) : r));
+    }
+    if (list) {
+      // Les prix des articles achetés sont retenus pour les prochaines courses
+      extra.shoppingPrices = { ...data.shoppingPrices };
+      list.items.filter(i => i.checked && i.price).forEach(i => { extra.shoppingPrices[itemKey(i.label)] = i.price; });
+      // Liste de chaque semaine : on décoche tout ; sinon les articles achetés quittent la liste
+      const items = list.keep ? list.items.map(i => ({ ...i, checked: false })) : list.items.filter(i => !i.checked);
+      extra.shoppingLists = data.shoppingLists.map(l => (l.id === list.id ? { ...l, items } : l));
+    }
+
+    update({ transactions, reminders, ...extra });
     setTxForm(null);
     setMonth(monthOf(tx.date)); // afficher le mois de l'opération
-    showToast(after?.reminderId ? "Payé, le rappel passe à la prochaine date."
-      : after?.listId ? "Dépense ajoutée, les articles achetés sont retirés de la liste."
-      : exists ? "C'est enregistré." : repeat ? "Ajouté, et ça reviendra chaque mois." : "C'est ajouté.");
+
+    if (after?.reminderId) showToast("Payé, le rappel passe à la prochaine date.");
+    else if (list) showToast(list.keep ? "Dépense ajoutée, la liste est prête pour la prochaine fois." : "Dépense ajoutée, les articles achetés sont retirés de la liste.");
+    else if (exists) showToast("C'est enregistré.");
+    else showToast(repeat ? "Ajouté, et ça reviendra chaque mois." : "C'est ajouté.", "info", { label: "Annuler", run: () => undoAdd(tx) });
+    return null;
+  };
+
+  // "Annuler" juste après un ajout : retire l'opération (et le rappel automatique créé avec)
+  const undoAdd = (tx) => {
+    const current = dataRef.current;
+    saveData({
+      ...current,
+      transactions: current.transactions.filter(t => t.id !== tx.id),
+      reminders: tx.recurringId ? current.reminders.filter(r => r.id !== tx.recurringId) : current.reminders,
+    });
+    setToast(null);
+  };
+
+  // Favori : ajouté tout de suite à la date du jour ; s'il met un compte à découvert, le formulaire s'ouvre
+  const quickAdd = (fav) => {
+    const tx = { ...fav, id: Date.now(), date: todayMG() };
+    if (overdrawnAccounts(data, [tx, ...data.transactions]).length > 0) {
+      setTxForm({ initial: tx });
+      return;
+    }
+    update({ transactions: [tx, ...data.transactions] });
+    setMonth(monthOf(tx.date));
+    showToast(`« ${tx.label} » ajouté.`, "info", { label: "Annuler", run: () => undoAdd(tx) });
   };
 
   const deleteTransaction = () => {
-    const transactions = data.transactions.filter(t => t.id !== txToDelete.id);
+    const deleted = txToDelete;
+    const transactions = data.transactions.filter(t => t.id !== deleted.id);
     // Supprimer un revenu peut aussi faire passer un compte sous zéro
     const overdrawn = overdrawnAccounts(data, transactions);
     setTxToDelete(null);
@@ -196,7 +251,14 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
     }
     update({ transactions });
     setTxForm(null);
-    showToast("Opération supprimée.");
+    showToast("Opération supprimée.", "info", {
+      label: "Annuler",
+      run: () => {
+        const current = dataRef.current;
+        saveData({ ...current, transactions: [deleted, ...current.transactions] });
+        setToast(null);
+      },
+    });
   };
 
   /* ---------- Accueil et catégories ---------- */
@@ -294,7 +356,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
 
   // "Payer" sur un rappel : l'opération préremplie, puis le rappel avance
   const payReminder = (r) => setTxForm({
-    initial: { type: "expense", label: r.label, amount: r.amount, category: r.category, subcategory: r.subcategory, source: r.source },
+    initial: { type: r.type || "expense", label: r.label, amount: r.amount, category: r.category, subcategory: r.subcategory, source: r.source },
     after: { reminderId: r.id },
   });
 
@@ -319,6 +381,14 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {!online && <span className="badge"><IconCloudOff size={14} /> Hors ligne</span>}
           {online && pendingSaves > 0 && <span className="badge"><IconCloudUpload size={14} /> Envoi…</span>}
+          <button
+            className="icon-btn"
+            onClick={() => onAppearanceChange({ discreet: !appearance.discreet })}
+            aria-label={appearance.discreet ? "Afficher les montants" : "Masquer les montants"}
+            aria-pressed={Boolean(appearance.discreet)}
+          >
+            {appearance.discreet ? <IconEyeOff size={21} /> : <IconEye size={21} />}
+          </button>
           <ColorButton accent={appearance.accent} background={appearance.background} onChange={onAppearanceChange} />
           <button className="icon-btn" onClick={toggleTheme} aria-label={isLight ? "Passer en thème sombre" : "Passer en thème clair"}>
             {isLight ? <IconMoon size={21} /> : <IconSun size={21} />}
@@ -349,6 +419,8 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
             onOpenConverter={() => setSheet("converter")}
             onOpenReminder={openReminders}
             onPayReminder={payReminder}
+            onQuickAdd={quickAdd}
+            onManageFavorites={() => setSheet("favorites")}
           />
         )}
         {loaded && tab === "transactions" && (
@@ -379,15 +451,18 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         {loaded && tab === "more" && (
           <MoreView
             email={auth.currentUser?.email}
-            recurringCount={data.recurring.length}
             budgetCount={Object.keys(data.budgets).length}
             customCategoryCount={data.customCategories.length + Object.values(data.customSubcategories).flat().length}
+            favoriteCount={data.favorites.length}
+            pinEnabled={pinEnabled}
             ratesDetail={ratesSummary(rates)}
             appearance={appearance}
             onAppearanceChange={onAppearanceChange}
             onOpen={setSheet}
             onExportCSV={exportCSV}
             onExportJSON={exportJSON}
+            onExportPDF={() => printMonthReport(data, allCategories, sources, month)}
+            month={month}
             onReset={() => setShowReset(true)}
             onLogout={onLogout}
           />
@@ -422,7 +497,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
           sources={sources}
           suggestions={accountSuggestions}
           transactions={data.transactions}
-          recurring={data.recurring}
+          reminders={data.reminders}
           startWithAdd={sheet === "accounts-add"}
           onSave={saveStartBalances}
           onAddAccount={addAccount}
@@ -445,12 +520,19 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         />
       )}
       {sheet === "converter" && <ConverterSheet rates={rates} onClose={() => setSheet(null)} />}
-      {sheet === "recurring" && (
-        <RecurringSheet
-          recurring={data.recurring}
+      {sheet === "pin" && (
+        <PinSheet
+          enabled={pinEnabled}
+          onDone={message => { setPinEnabled(hasPin()); setSheet(null); showToast(message); }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === "favorites" && (
+        <FavoritesSheet
+          favorites={data.favorites}
           categories={allCategories}
           sources={sources}
-          onDelete={id => update({ recurring: data.recurring.filter(r => r.id !== id) })}
+          onDelete={id => update({ favorites: data.favorites.filter(f => f.id !== id) })}
           onClose={() => setSheet(null)}
         />
       )}
@@ -458,7 +540,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
       {txToDelete && (
         <ConfirmDialog
           title="Supprimer l'opération ?"
-          message={`« ${txToDelete.label} » sera retirée de tes comptes. Ce n'est pas réversible.`}
+          message={`« ${txToDelete.label} » sera retirée de tes comptes. Tu pourras annuler juste après.`}
           confirmLabel="Supprimer"
           onConfirm={deleteTransaction}
           onCancel={() => setTxToDelete(null)}
@@ -478,7 +560,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         <Sheet title="Tout effacer ?" onClose={closeReset}>
           <form className="stack" onSubmit={e => { e.preventDefault(); resetAllData(); }}>
             <p className="sentence">
-              Tes opérations, dettes, budgets, objectifs, rappels, listes d'achats et paiements récurrents seront supprimés, et tu repartiras de l'écran d'accueil.
+              Tes opérations, dettes, budgets, objectifs, rappels, listes d'achats et favoris seront supprimés, et tu repartiras de l'écran d'accueil.
               Télécharge une sauvegarde avant si tu veux les garder.
             </p>
             <Field label="Ton mot de passe, pour confirmer" htmlFor="reset-password">
@@ -497,7 +579,12 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         </Sheet>
       )}
 
-      {toast && <div className={`toast ${toast.kind === "error" ? "error" : ""}`} role="status">{toast.message}</div>}
+      {toast && (
+        <div className={`toast ${toast.kind === "error" ? "error" : ""}`} role="status">
+          <span>{toast.message}</span>
+          {toast.action && <button type="button" className="toast-action" onClick={toast.action.run}>{toast.action.label}</button>}
+        </div>
+      )}
     </>
   );
 }

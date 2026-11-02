@@ -25,7 +25,7 @@
   /* Force des couleurs de données (catégories, comptes) : réduite en thème clair pour rester lisible */
   --data-strength: 100%;
 
-  --accent: #F5C76B;
+  --accent: #8DB4EE;
   --accent-ink: #2A1F0A;
   --accent-text: color-mix(in srgb, var(--accent) var(--data-strength), var(--ink));
 

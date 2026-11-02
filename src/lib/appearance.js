@@ -30,7 +30,7 @@ export const THEMES = [
 
 const STORAGE_KEY = "suivi-depenses-apparence";
 // accountsView : affichage des comptes sur l'accueil, "list" (lignes) ou "grid" (cases)
-const DEFAULT = { theme: "dark", accent: "yellow", accountsView: "list", background: "gradient" };
+const DEFAULT = { theme: "dark", accent: "blue", accountsView: "list", background: "gradient" };
 
 export const loadAppearance = () => {
   try {

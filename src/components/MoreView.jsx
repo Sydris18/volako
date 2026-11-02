@@ -1,6 +1,6 @@
 // Onglet "Plus" : apparence, réglages, export et compte
 import {
-  IconCheck, IconWallet, IconTarget, IconFileSpreadsheet, IconDownload, IconFileTypePdf, IconStar, IconLock,
+  IconCheck, IconWallet, IconTarget, IconFileSpreadsheet, IconDownload, IconUpload, IconFileTypePdf, IconStar, IconLock,
   IconRotateClockwise, IconLogout, IconChevronRight, IconCategory, IconArrowsExchange,
 } from "@tabler/icons-react";
 import { ACCENTS, CORNERS, SURFACES, THEMES, CUSTOM_ACCENT_LABEL, accentColorOf, customColor } from "../lib/appearance.js";
@@ -12,7 +12,7 @@ const HUE_TRACK = `linear-gradient(90deg, ${Array.from({ length: 13 }, (_, i) =>
 
 export default function MoreView({
   email, budgetCount, customCategoryCount, favoriteCount, ratesDetail, pinEnabled, month, appearance, onAppearanceChange, onOpen,
-  onExportCSV, onExportJSON, onExportPDF, onReset, onLogout,
+  onExportCSV, onExportJSON, onImportJSON, onExportPDF, onReset, onLogout,
 }) {
   const groups = [
     {
@@ -30,7 +30,8 @@ export default function MoreView({
       rows: [
         { icon: IconFileTypePdf, label: "Bilan du mois en PDF", detail: formatMonth(month), action: onExportPDF },
         { icon: IconFileSpreadsheet, label: "Exporter pour Excel", detail: "CSV", action: onExportCSV },
-        { icon: IconDownload, label: "Télécharger une sauvegarde", detail: "JSON", action: onExportJSON },
+        { icon: IconDownload, label: "Télécharger une sauvegarde", detail: "Tout", action: onExportJSON },
+        { icon: IconUpload, label: "Importer une sauvegarde", detail: "", action: onImportJSON },
       ],
     },
     {

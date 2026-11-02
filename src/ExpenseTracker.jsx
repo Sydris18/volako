@@ -7,7 +7,7 @@ import { IconHome, IconList, IconPlus, IconChecklist, IconSettings, IconBell, Ic
 import { db, auth } from "./firebaseConfig.js";
 import {
   CATEGORY_COLORS, EMPTY_DATA, SOURCES, SUGGESTED_SOURCES, categoriesOf, categoryUsesOf, removeCategoryChanges, removeSubcategoryChanges, advanceReminder, daysBetween, shoppingTotalsOf,
-  hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyScheduled, byDateDesc, monthOf, periodOf, todayMG, toCSV, downloadFile, formatCurrency, setAmountsHidden, itemKey,
+  hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyScheduled, byDateDesc, monthOf, periodOf, todayMG, toCSV, downloadFile, backupOf, readBackup, backupSummaryOf, formatDate, formatCurrency, setAmountsHidden, itemKey,
 } from "./lib/finance.js";
 import DashboardView from "./components/DashboardView.jsx";
 import TransactionsView from "./components/TransactionsView.jsx";
@@ -356,8 +356,38 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
     downloadFile(`depenses-${todayMG()}.csv`, toCSV(data.transactions, allCategories, sources), "text/csv;charset=utf-8");
   };
 
+  // Sauvegarde complète : un fichier à garder (changement de téléphone, sécurité)
   const exportJSON = () => {
-    downloadFile(`sauvegarde-depenses-${todayMG()}.json`, JSON.stringify(data, null, 2), "application/json");
+    downloadFile(`volako-sauvegarde-${todayMG()}.json`, JSON.stringify(backupOf(data), null, 2), "application/json");
+    showToast("Sauvegarde téléchargée.");
+  };
+
+  // Import : on lit le fichier, on montre ce qu'il contient, puis on remplace après confirmation
+  const backupInput = useRef(null);
+  const [backupToImport, setBackupToImport] = useState(null); // { data, exportedAt }
+
+  const readBackupFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // pour pouvoir rechoisir le même fichier
+    if (!file) return;
+    const result = readBackup(await file.text());
+    if (result.error) return showToast(result.error, "error");
+    setBackupToImport(result);
+  };
+
+  const importBackup = () => {
+    const previous = dataRef.current;
+    // Les rappels automatiques échus depuis la sauvegarde créent leurs opérations, comme à l'ouverture
+    const imported = applyScheduled(backupToImport.data, todayMG()) || backupToImport.data;
+    saveData(imported);
+    setBackupToImport(null);
+    showToast("Sauvegarde importée.", "info", {
+      label: "Annuler",
+      run: () => {
+        saveData(previous);
+        setToast(null);
+      },
+    });
   };
 
   const closeReset = () => {
@@ -524,6 +554,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
             onOpen={setSheet}
             onExportCSV={exportCSV}
             onExportJSON={exportJSON}
+            onImportJSON={() => backupInput.current?.click()}
             onExportPDF={() => printMonthReport(data, allCategories, sources, month)}
             month={month}
             onReset={() => setShowReset(true)}
@@ -603,6 +634,16 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         />
       )}
 
+      <input ref={backupInput} type="file" accept="application/json,.json" hidden onChange={readBackupFile} />
+      {backupToImport && (
+        <ConfirmDialog
+          title="Importer cette sauvegarde ?"
+          message={`${backupToImport.exportedAt ? `Sauvegarde du ${formatDate(backupToImport.exportedAt.slice(0, 10))} : ` : ""}${backupSummaryOf(backupToImport.data)}. Elle remplacera toutes tes données actuelles. Tu pourras annuler juste après.`}
+          confirmLabel="Remplacer"
+          onConfirm={importBackup}
+          onCancel={() => setBackupToImport(null)}
+        />
+      )}
       {txToDelete && (
         <ConfirmDialog
           title="Supprimer l'opération ?"

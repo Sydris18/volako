@@ -724,3 +724,60 @@ export const downloadFile = (filename, content, mimeType) => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
+
+/* ---------- Sauvegarde complète (Plus → Tes données) ---------- */
+
+// Le fichier garde une étiquette et une version : on saura le relire même après des mises à jour
+export const backupOf = (data, now = new Date()) => ({ app: "volako", version: 1, exportedAt: now.toISOString(), data });
+
+const TX_TYPES = ["expense", "income", "transfer"];
+
+// Relit un fichier de sauvegarde. Renvoie { data, exportedAt } ou { error } (message pour l'utilisateur).
+// Les anciennes sauvegardes (avant Volako) contenaient directement les données, sans étiquette.
+export const readBackup = (text) => {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { error: "Ce fichier n'est pas une sauvegarde Volako : il est illisible." };
+  }
+  const tagged = parsed?.app === "volako";
+  const raw = tagged ? parsed.data : parsed;
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.transactions)) {
+    return { error: "Ce fichier n'est pas une sauvegarde Volako." };
+  }
+
+  // On ne garde que les champs connus, chacun avec le bon type
+  const data = { ...EMPTY_DATA };
+  for (const key of Object.keys(EMPTY_DATA)) {
+    if (!(key in raw)) continue;
+    const expected = EMPTY_DATA[key];
+    const value = raw[key];
+    const ok = Array.isArray(expected)
+      ? Array.isArray(value)
+      : typeof expected === "object"
+        ? value !== null && typeof value === "object" && !Array.isArray(value)
+        : typeof value === typeof expected;
+    if (!ok) return { error: "Cette sauvegarde est abîmée : une partie des données n'a pas le bon format." };
+    data[key] = value;
+  }
+
+  const broken = data.transactions.find(t =>
+    !t || !/^\d{4}-\d{2}-\d{2}$/.test(t.date) || !TX_TYPES.includes(t.type) || typeof t.amount !== "number" || !(t.amount >= 0));
+  if (broken) return { error: "Cette sauvegarde est abîmée : une opération est illisible." };
+
+  return { data, exportedAt: tagged && typeof parsed.exportedAt === "string" ? parsed.exportedAt : null };
+};
+
+// "312 opérations (du 03 juin au 02 nov.), 2 objectifs, 4 rappels"
+export const backupSummaryOf = (data) => {
+  const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
+  const dates = data.transactions.map(t => t.date).sort();
+  const parts = [
+    plural(data.transactions.length, "opération") + (dates.length > 1 ? ` (du ${formatDate(dates[0])} au ${formatDate(dates[dates.length - 1])})` : ""),
+  ];
+  if (data.goals.length) parts.push(plural(data.goals.length, "objectif"));
+  if (data.reminders.length) parts.push(plural(data.reminders.length, "rappel"));
+  if (data.debts.length) parts.push(plural(data.debts.length, "dette"));
+  return parts.join(", ");
+};

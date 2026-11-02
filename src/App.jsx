@@ -88,15 +88,17 @@ function App() {
     return (
       <div className="login">
         <div className="login-top">
-          <p className="greeting">{isLogin ? "Salama !" : "Pas de souci."}</p>
-          <h1 className="headline" style={{ fontSize: 30, marginTop: 4 }}>
-            {isLogin ? "Volako" : "Mot de passe oublié"}
-          </h1>
-          <p className="sentence" style={{ marginTop: 8 }}>
-            {isLogin
-              ? "Ary ny volanao, salama koa ve ? Banque, espèces, MVola et Orange Money, au même endroit."
-              : "Donne ton email : tu recevras un lien pour choisir un nouveau mot de passe."}
-          </p>
+          {isLogin ? (
+            <h1 className="headline" style={{ fontSize: 30 }}>Salama oh !</h1>
+          ) : (
+            <>
+              <p className="greeting">Pas de souci.</p>
+              <h1 className="headline" style={{ fontSize: 30, marginTop: 4 }}>Mot de passe oublié</h1>
+              <p className="sentence" style={{ marginTop: 8 }}>
+                Donne ton email : tu recevras un lien pour choisir un nouveau mot de passe.
+              </p>
+            </>
+          )}
         </div>
 
         {!isLogin && resetSent ? (

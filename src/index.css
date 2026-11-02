@@ -164,7 +164,7 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 20px 6px;
+  padding: calc(22px + env(safe-area-inset-top)) 20px 10px; /* de l'air sous la barre d'état du téléphone */
 }
 
 .screen {

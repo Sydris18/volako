@@ -381,7 +381,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
             <div>
               <h1 className="headline">Total : <span className={capital >= 0 ? "accent-text" : "neg"}>{capital < 0 && "−"}{formatCurrency(Math.abs(capital))}</span></h1>
               {/* Clin d'œil selon la santé des comptes : "ma grosse somme" ou "mon petit argent" */}
-              <p className="header-sub">{capital < 0 || sources.some(s => s.current < 0) ? "Volakeliko…" : "Volabeako !"}</p>
+              <p className="header-sub">{capital < 0 || sources.some(s => s.current < 0) ? "vola kely sisa 😭" : "vola be ann 😁"}</p>
             </div>
           )}
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>

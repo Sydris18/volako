@@ -492,6 +492,205 @@ export const monthReportOf = (data, categories, month) => {
   };
 };
 
+/* ---------- Analyse d'une période (onglet Opérations) ---------- */
+
+// Les dates sont des chaînes "AAAA-MM-JJ" : les calculs se font en UTC pour éviter les décalages d'heure
+const weekdayOf = (date) => (new Date(date + "T00:00:00Z").getUTCDay() + 6) % 7; // 0 = lundi
+const formatDay = (date, options) => new Intl.DateTimeFormat("fr-FR", { ...options, timeZone: "UTC" }).format(new Date(date + "T00:00:00Z"));
+
+export const PERIOD_KINDS = [
+  { id: "day", label: "Jour" },
+  { id: "week", label: "Semaine" },
+  { id: "month", label: "Mois" },
+];
+
+// La période qui contient `date` : le jour, la semaine (lundi au dimanche) ou le mois
+export const periodOf = (kind, date) => {
+  if (kind === "day") return { kind, start: date, end: date };
+  if (kind === "week") {
+    const start = addDays(date, -weekdayOf(date));
+    return { kind, start, end: addDays(start, 6) };
+  }
+  const ym = monthOf(date);
+  return { kind, start: `${ym}-01`, end: `${ym}-${String(daysInMonth(ym)).padStart(2, "0")}` };
+};
+
+// shiftPeriod(octobre, -1) -> septembre
+export const shiftPeriod = ({ kind, start }, delta) =>
+  periodOf(kind, kind === "day" ? addDays(start, delta) : kind === "week" ? addDays(start, 7 * delta) : `${shiftMonth(monthOf(start), delta)}-01`);
+
+// "Aujourd'hui", "Cette semaine", "Du 26 oct. au 1 nov.", "Octobre 2026"
+export const periodLabel = ({ kind, start, end }, today) => {
+  if (kind === "day") return formatDayHeading(start, today);
+  if (kind === "month") return formatMonth(monthOf(start));
+  if (today >= start && today <= end) return "Cette semaine";
+  const lastWeek = addDays(today, -7);
+  if (lastWeek >= start && lastWeek <= end) return "La semaine dernière";
+  const sameMonth = monthOf(start) === monthOf(end);
+  return `Du ${formatDay(start, sameMonth ? { day: "numeric" } : { day: "numeric", month: "short" })} au ${formatDay(end, { day: "numeric", month: "short" })}`;
+};
+
+// Avec quoi on compare : "la veille", "la semaine d'avant", "septembre"
+const previousLabel = (period) =>
+  period.kind === "day" ? "la veille" : period.kind === "week" ? "la semaine d'avant" : formatDay(shiftPeriod(period, -1).start, { month: "long" });
+
+// "1 oct.", "1–2 oct.", "30 sept.–2 oct."
+const rangeLabel = ({ start, end }) => {
+  const short = { day: "numeric", month: "short" };
+  if (start === end) return formatDay(start, short);
+  return `${formatDay(start, monthOf(start) === monthOf(end) ? { day: "numeric" } : short)}–${formatDay(end, short)}`;
+};
+
+// La période d'avant, pour comparer. Si la période n'est pas finie (2 novembre),
+// on compare au même nombre de jours (1–2 octobre) plutôt qu'à tout le mois d'avant.
+const comparisonOf = (period, today) => {
+  const prev = shiftPeriod(period, -1);
+  if (period.kind === "day" || today < period.start || today > period.end) return { range: prev, label: previousLabel(period), partial: false };
+  const end = addDays(prev.start, daysBetween(period.start, today));
+  const range = { start: prev.start, end: end < prev.end ? end : prev.end };
+  return { range, label: rangeLabel(range), partial: true };
+};
+
+const inPeriod = (t, { start, end }) => t.date >= start && t.date <= end;
+const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
+
+// Tout ce que montre la vue Analyse. Les transferts ne comptent pas, sauf leurs frais.
+export const periodAnalysisOf = (transactions, categories, period, today) => {
+  const txs = transactions.filter(t => inPeriod(t, period));
+  const comparison = comparisonOf(period, today);
+  const prevTxs = transactions.filter(t => inPeriod(t, comparison.range));
+  const { income, expenses } = totalsOf(txs);
+  const prev = totalsOf(prevTxs);
+  const prevLabel = comparison.label;
+
+  // Jours déjà passés de la période (la période en cours n'est pas finie)
+  const last = period.end < today ? period.end : today;
+  const elapsed = last < period.start ? 0 : daysBetween(period.start, last) + 1;
+
+  const daily = [];
+  for (let d = period.start; d <= period.end; d = addDays(d, 1)) daily.push({ date: d, amount: 0, future: d > today });
+  txs.forEach(t => { daily[daysBetween(period.start, t.date)].amount += expenseOf(t); });
+  const past = daily.filter(d => !d.future);
+  const average = elapsed ? Math.round(expenses / elapsed) : 0;
+
+  // Pour le "jour le plus cher", on écarte les charges fixes (ajoutées par un rappel automatique)
+  // et les dépenses exceptionnelles (plus de 3 fois la moyenne par jour, comme un loyer noté à la main)
+  const regular = past.map(d => ({ ...d, amount: 0 }));
+  let fixedSkipped = false;
+  txs.forEach(t => {
+    if (!expenseOf(t) || t.date > last) return;
+    if (t.recurringId || expenseOf(t) > 3 * average) fixedSkipped = true;
+    else regular[daysBetween(period.start, t.date)].amount += expenseOf(t);
+  });
+  const withoutFixed = fixedSkipped ? " (hors charges fixes)" : "";
+
+  const biggest = txs.filter(t => t.type === "expense").reduce((max, t) => (!max || t.amount > max.amount ? t : max), null);
+
+  // Par catégorie, avec le détail des sous-catégories
+  const prevByCategory = categoryTotalsOf(prevTxs);
+  const fallback = categories.find(c => c.id === "other");
+  const byCategory = Object.entries(categoryTotalsOf(txs))
+    .map(([id, amount]) => {
+      const category = categories.find(c => c.id === id) || fallback;
+      const subs = {};
+      txs.forEach(t => {
+        if (t.type === "expense" && t.category === id) subs[t.subcategory || ""] = (subs[t.subcategory || ""] || 0) + t.amount;
+        if (t.type === "transfer" && t.fee && id === "fees") subs.__transfer = (subs.__transfer || 0) + t.fee;
+      });
+      return {
+        id,
+        category,
+        amount,
+        share: expenses ? amount / expenses : 0,
+        prevAmount: prevByCategory[id] || 0,
+        subs: Object.entries(subs)
+          .map(([subId, total]) => ({
+            id: subId,
+            label: subId === "__transfer" ? "Frais de transfert" : category?.subs?.find(x => x.id === subId)?.label || "Sans précision",
+            amount: total,
+          }))
+          .sort((a, b) => b.amount - a.amount),
+      };
+    })
+    .sort((a, b) => b.amount - a.amount);
+
+  // Par compte : ce qui est sorti de chacun
+  const bySourceTotals = {};
+  txs.forEach(t => { if (expenseOf(t)) bySourceTotals[t.source] = (bySourceTotals[t.source] || 0) + expenseOf(t); });
+  const bySource = Object.entries(bySourceTotals).map(([id, amount]) => ({ id, amount })).sort((a, b) => b.amount - a.amount);
+
+  // Lieux : "Analakely" et "analakely " sont le même endroit
+  const placeTotals = {};
+  txs.forEach(t => {
+    if (!t.place || !expenseOf(t)) return;
+    const key = itemKey(t.place);
+    placeTotals[key] = placeTotals[key] || { name: t.place.trim(), count: 0, amount: 0 };
+    placeTotals[key].count += 1;
+    placeTotals[key].amount += expenseOf(t);
+  });
+  const places = Object.values(placeTotals).sort((a, b) => b.amount - a.amount).slice(0, 5);
+
+  // "À retenir" : quelques phrases calculées
+  const insights = [];
+  if (period.kind === "day") {
+    // Comparaison avec la moyenne des 30 jours d'avant (ou moins si l'app est récente)
+    const first = transactions.reduce((min, t) => (t.date < min ? t.date : min), period.start);
+    const span = Math.min(30, daysBetween(first, period.start));
+    if (span > 0 && expenses > 0) {
+      const before = transactions.filter(t => t.date >= addDays(period.start, -span) && t.date < period.start).reduce((sum, t) => sum + expenseOf(t), 0) / span;
+      const pct = before > 0 ? Math.round(((expenses - before) / before) * 100) : null;
+      const usual = `ta moyenne (${formatCurrency(Math.round(before))} par jour)`;
+      if (pct >= 100) insights.push(`C'est ${Math.round(expenses / before)} fois ${usual}.`);
+      else if (pct) insights.push(`C'est ${Math.abs(pct)} % de ${pct > 0 ? "plus" : "moins"} que ${usual}.`);
+    }
+    if (expenses === 0 && txs.length > 0) insights.push("Aucune dépense ce jour-là.");
+  } else if (regular.some(d => d.amount > 0)) {
+    if (period.kind === "month" && regular.length >= 14) {
+      // Le jour de la semaine qui coûte le plus, en moyenne
+      const sums = Array(7).fill(0);
+      const counts = Array(7).fill(0);
+      regular.forEach(d => { sums[weekdayOf(d.date)] += d.amount; counts[weekdayOf(d.date)] += 1; });
+      const averages = sums.map((sum, i) => (counts[i] ? sum / counts[i] : 0));
+      const best = averages.indexOf(Math.max(...averages));
+      const name = formatDay(regular.find(d => weekdayOf(d.date) === best).date, { weekday: "long" });
+      insights.push(`Le ${name} est ton jour le plus cher : ${formatCurrency(Math.round(averages[best]))} en moyenne${withoutFixed}.`);
+    } else {
+      const top = regular.reduce((max, d) => (d.amount > max.amount ? d : max));
+      insights.push(`Jour le plus cher : ${formatDay(top.date, { weekday: "long", day: "numeric" })}, avec ${formatCurrency(top.amount)}${withoutFixed}.`);
+    }
+  }
+  if (period.kind !== "day") {
+    const rise = byCategory
+      .filter(c => c.prevAmount > 0 && c.amount > c.prevAmount)
+      .map(c => ({ label: c.category?.label, pct: Math.round(((c.amount - c.prevAmount) / c.prevAmount) * 100) }))
+      .sort((a, b) => b.pct - a.pct)[0];
+    const versus = comparison.partial ? `la même période (${prevLabel})` : prevLabel;
+    if (rise && rise.pct >= 10) insights.push(`${rise.label} : +${rise.pct} % par rapport à ${versus}.`);
+    const free = past.filter(d => d.amount === 0).length;
+    if (past.length > 1 && txs.length > 0) {
+      insights.push(free > 0 ? `${plural(free, "jour")} sans dépense sur ${past.length}.` : "Pas un seul jour sans dépense.");
+    }
+  }
+
+  return {
+    txs,
+    count: txs.length,
+    income,
+    expenses,
+    net: income - expenses,
+    change: prev.expenses > 0 ? Math.round(((expenses - prev.expenses) / prev.expenses) * 100) : null,
+    prevLabel,
+    elapsed,
+    average,
+    biggest,
+    daily,
+    byCategory,
+    bySource,
+    places,
+    insights,
+  };
+};
+
 /* ---------- Export ---------- */
 
 // CSV avec ";" et BOM : s'ouvre directement dans Excel en français

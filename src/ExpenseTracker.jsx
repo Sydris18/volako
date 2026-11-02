@@ -7,7 +7,7 @@ import { IconHome, IconList, IconPlus, IconChecklist, IconSettings, IconSun, Ico
 import { db, auth } from "./firebaseConfig.js";
 import {
   CATEGORY_COLORS, EMPTY_DATA, SOURCES, SUGGESTED_SOURCES, categoriesOf, categoryUsesOf, removeCategoryChanges, removeSubcategoryChanges, advanceReminder, daysBetween, shoppingTotalsOf,
-  hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyScheduled, byDateDesc, monthOf, todayMG, toCSV, downloadFile, formatCurrency, setAmountsHidden, itemKey,
+  hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyScheduled, byDateDesc, monthOf, periodOf, todayMG, toCSV, downloadFile, formatCurrency, setAmountsHidden, itemKey,
 } from "./lib/finance.js";
 import { resolveTheme } from "./lib/appearance.js";
 import DashboardView from "./components/DashboardView.jsx";
@@ -40,6 +40,8 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState("dashboard");
   const [month, setMonth] = useState(() => monthOf(todayMG()));
+  const [opsView, setOpsView] = useState("list"); // Opérations : "list" ou "analysis"
+  const [analysisPeriod, setAnalysisPeriod] = useState(() => periodOf("month", todayMG()));
   // null = fermé, {} = nouvelle opération, opération = modification,
   // { initial, after } = nouvelle opération préremplie, avec une suite une fois enregistrée (rappel payé, courses finies)
   const [txForm, setTxForm] = useState(null);
@@ -457,6 +459,10 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
             sources={sources}
             month={month}
             onMonthChange={setMonth}
+            view={opsView}
+            onViewChange={setOpsView}
+            period={analysisPeriod}
+            onPeriodChange={setAnalysisPeriod}
             onOpenTx={tx => setTxForm(tx)}
             onAdd={openNewTx}
           />

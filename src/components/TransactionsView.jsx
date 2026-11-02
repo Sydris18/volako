@@ -1,10 +1,16 @@
-// Onglet "Opérations" : liste groupée par jour, filtres et recherche
+// Onglet "Opérations" : liste groupée par jour (filtres et recherche) ou analyse d'une période
 import { useState } from "react";
 import { IconSearch, IconPlus } from "@tabler/icons-react";
-import { monthOf, byDateDesc, formatMonth, formatDayHeading, formatCurrency, todayMG, expenseOf, incomeOf, categoryLabelOf } from "../lib/finance.js";
+import { monthOf, periodOf, byDateDesc, formatMonth, formatDayHeading, formatCurrency, todayMG, expenseOf, incomeOf, categoryLabelOf } from "../lib/finance.js";
 import MonthPicker from "./MonthPicker.jsx";
 import TransactionRow from "./TransactionRow.jsx";
-import { EmptyState } from "./ui.jsx";
+import AnalysisView from "./AnalysisView.jsx";
+import { EmptyState, Segmented } from "./ui.jsx";
+
+const VIEWS = [
+  { id: "list", label: "Liste" },
+  { id: "analysis", label: "Analyse" },
+];
 
 const FILTERS = [
   { id: "all", label: "Tout" },
@@ -16,7 +22,7 @@ const FILTERS = [
 // "Électricité" -> "electricite" : la recherche ignore majuscules et accents
 const normalize = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-export default function TransactionsView({ transactions, categories, sources, month, onMonthChange, onOpenTx, onAdd }) {
+export default function TransactionsView({ transactions, categories, sources, month, onMonthChange, view, onViewChange, period, onPeriodChange, onOpenTx, onAdd }) {
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [account, setAccount] = useState("");   // "" = tous les comptes
@@ -50,8 +56,37 @@ export default function TransactionsView({ transactions, categories, sources, mo
     else days.push({ date: t.date, items: [t] });
   });
 
+  // En passant à l'analyse par mois, on garde le mois affiché dans la liste
+  const changeView = (next) => {
+    if (next === "analysis" && period.kind === "month") onPeriodChange(periodOf("month", `${month}-01`));
+    onViewChange(next);
+  };
+
+  const viewSwitch = (
+    <div style={{ marginBottom: 14 }}>
+      <Segmented label="Affichage" options={VIEWS} value={view} onChange={changeView} />
+    </div>
+  );
+
+  if (view === "analysis") {
+    return (
+      <div className="screen">
+        {viewSwitch}
+        <AnalysisView
+          transactions={transactions}
+          categories={categories}
+          sources={sources}
+          period={period}
+          onPeriodChange={onPeriodChange}
+          onOpenTx={onOpenTx}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="screen">
+      {viewSwitch}
       <div className="search">
         <IconSearch size={18} />
         <input

@@ -377,7 +377,13 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         {/* Accueil : le total à la place d'un titre, pour gagner une ligne */}
         {currentTab.title
           ? <h1 className="headline">{currentTab.title}</h1>
-          : <h1 className="headline">Total : <span className={capital >= 0 ? "accent-text" : "neg"}>{capital < 0 && "−"}{formatCurrency(Math.abs(capital))}</span></h1>}
+          : (
+            <div>
+              <h1 className="headline">Total : <span className={capital >= 0 ? "accent-text" : "neg"}>{capital < 0 && "−"}{formatCurrency(Math.abs(capital))}</span></h1>
+              {/* Clin d'œil selon la santé des comptes : "ma grosse somme" ou "mon petit argent" */}
+              <p className="header-sub">{capital < 0 || sources.some(s => s.current < 0) ? "Volakeliko…" : "Volabeako !"}</p>
+            </div>
+          )}
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {!online && <span className="badge"><IconCloudOff size={14} /> Hors ligne</span>}
           {online && pendingSaves > 0 && <span className="badge"><IconCloudUpload size={14} /> Envoi…</span>}

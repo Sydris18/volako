@@ -1,7 +1,7 @@
 {
-  "name": "Suivi des Dépenses",
-  "short_name": "Dépenses",
-  "description": "Suivi de finances personnelles : banque, espèces, MVola, Orange Money",
+  "name": "Volako",
+  "short_name": "Volako",
+  "description": "Volako, « mon argent » : banque, espèces, MVola et Orange Money au même endroit",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",

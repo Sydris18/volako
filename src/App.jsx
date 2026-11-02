@@ -90,11 +90,11 @@ function App() {
         <div className="login-top">
           <p className="greeting">{isLogin ? "Salama !" : "Pas de souci."}</p>
           <h1 className="headline" style={{ fontSize: 30, marginTop: 4 }}>
-            {isLogin ? "Ton carnet de dépenses" : "Mot de passe oublié"}
+            {isLogin ? "Volako" : "Mot de passe oublié"}
           </h1>
           <p className="sentence" style={{ marginTop: 8 }}>
             {isLogin
-              ? "Banque, espèces, MVola et Orange Money, au même endroit."
+              ? "Ary ny volanao, salama koa ve ? Banque, espèces, MVola et Orange Money, au même endroit."
               : "Donne ton email : tu recevras un lien pour choisir un nouveau mot de passe."}
           </p>
         </div>

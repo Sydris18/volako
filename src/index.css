@@ -1512,3 +1512,11 @@ button {
   #print-report th { font-size: 10px; color: #74746d; font-weight: 600; }
   #print-report .num { text-align: right; white-space: nowrap; }
 }
+
+/* Petit clin d'œil sous le total de l'accueil ("Volabeako !" / "Volakeliko…") */
+.header-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-3);
+  margin-top: 1px;
+}

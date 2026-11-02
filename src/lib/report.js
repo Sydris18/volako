@@ -52,7 +52,7 @@ export const printMonthReport = (data, categories, sources, month) => {
   document.body.appendChild(container);
 
   const title = document.title;
-  document.title = `Bilan ${month}`; // nom proposé pour le fichier PDF
+  document.title = `Volako - Bilan ${month}`; // nom proposé pour le fichier PDF
   const cleanUp = () => {
     container.remove();
     document.title = title;

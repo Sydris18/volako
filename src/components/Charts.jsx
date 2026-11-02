@@ -26,7 +26,7 @@ export function CapitalChart({ points }) {
       {points.map((p, i) => (
         <g key={p.month}>
           {i === lastIndex && <circle cx={x(i)} cy={y(p.value)} r="4.5" style={{ fill: "var(--accent)", stroke: "var(--surface)", strokeWidth: 2 }} />}
-          <text x={x(i)} y={height - 4} textAnchor="middle" style={{ fontSize: 11, fill: "var(--ink-3)", fontFamily: "inherit" }}>
+          <text x={x(i)} y={height - 4} textAnchor="middle" style={{ fontSize: 12, fill: "var(--ink-3)", fontFamily: "inherit" }}>
             {formatShortMonth(p.month)}
           </text>
         </g>

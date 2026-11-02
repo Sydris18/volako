@@ -80,7 +80,7 @@ export default function DashboardView({
 
   return (
     <div className="screen">
-      {/* Le total est dans l'en-tête de l'appli (ExpenseTracker) */}
+      {/* Le grand total est juste au-dessus (ExpenseTracker), le petit total dans l'en-tête au défilement */}
       <div className="section-head" style={{ marginTop: 4, marginBottom: 8 }}>
         <h2 className="section-title">Tes comptes</h2>
         <div className="view-switch" role="radiogroup" aria-label="Affichage des comptes">

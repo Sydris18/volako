@@ -3,10 +3,12 @@ import {
   IconCheck, IconWallet, IconTarget, IconFileSpreadsheet, IconDownload, IconFileTypePdf, IconStar, IconLock,
   IconRotateClockwise, IconLogout, IconChevronRight, IconCategory, IconArrowsExchange,
 } from "@tabler/icons-react";
-import { ACCENTS, THEMES } from "../lib/appearance.js";
+import { ACCENTS, CORNERS, SURFACES, THEMES, CUSTOM_ACCENT_LABEL, accentColorOf, customColor } from "../lib/appearance.js";
 import { formatMonth } from "../lib/finance.js";
-import { BackgroundChoices } from "./ColorButton.jsx";
+import { BackgroundChoices } from "./BackgroundChoices.jsx";
 import { Segmented } from "./ui.jsx";
+
+const HUE_TRACK = `linear-gradient(90deg, ${Array.from({ length: 13 }, (_, i) => customColor(i * 30)).join(", ")})`;
 
 export default function MoreView({
   email, budgetCount, customCategoryCount, favoriteCount, ratesDetail, pinEnabled, month, appearance, onAppearanceChange, onOpen,
@@ -50,6 +52,13 @@ export default function MoreView({
           <Segmented label="Thème" options={THEMES} value={appearance.theme} onChange={theme => onAppearanceChange({ theme })} />
           <p className="hint" style={{ marginTop: 6 }}>« Auto » suit le réglage de ton téléphone.</p>
 
+          <div className="field-label" style={{ margin: "16px 0 8px" }}>Style sombre</div>
+          <Segmented label="Style sombre" options={SURFACES} value={appearance.surface} onChange={surface => onAppearanceChange({ surface })} />
+          <p className="hint" style={{ marginTop: 6 }}>Les gris du fond et des cartes, en thème sombre.</p>
+
+          <div className="field-label" style={{ margin: "16px 0 8px" }}>Bordures</div>
+          <Segmented label="Bordures" options={CORNERS} value={appearance.corners} onChange={corners => onAppearanceChange({ corners })} />
+
           <div className="field-label" style={{ margin: "16px 0 10px" }}>Couleur</div>
           <div role="radiogroup" aria-label="Couleur" style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
             {ACCENTS.map(a => (
@@ -67,7 +76,37 @@ export default function MoreView({
                 {appearance.accent === a.id && <IconCheck size={20} stroke={3} />}
               </button>
             ))}
+            {/* Couleur perso : un arc-en-ciel, puis le curseur de teinte une fois choisie */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={appearance.accent === "custom"}
+              aria-label={CUSTOM_ACCENT_LABEL}
+              title={CUSTOM_ACCENT_LABEL}
+              className={`swatch swatch-custom ${appearance.accent === "custom" ? "selected" : ""}`}
+              style={{ "--c": accentColorOf({ ...appearance, accent: "custom" }) }}
+              onClick={() => onAppearanceChange({ accent: "custom" })}
+            >
+              {appearance.accent === "custom" && <IconCheck size={20} stroke={3} />}
+            </button>
           </div>
+
+          {appearance.accent === "custom" && (
+            <div style={{ marginTop: 14 }}>
+              <input
+                type="range"
+                className="hue-slider"
+                min="0"
+                max="359"
+                step="1"
+                value={appearance.customHue}
+                aria-label="Teinte de ta couleur"
+                style={{ "--track": HUE_TRACK }}
+                onChange={e => onAppearanceChange({ customHue: Number(e.target.value) })}
+              />
+              <p className="hint" style={{ marginTop: 6 }}>Glisse pour choisir la teinte. La nuance reste la même que les couleurs proposées.</p>
+            </div>
+          )}
 
           <div className="field-label" style={{ margin: "16px 0 10px" }}>Fond</div>
           <BackgroundChoices value={appearance.background} onChange={background => onAppearanceChange({ background })} />

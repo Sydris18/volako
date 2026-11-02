@@ -5,28 +5,29 @@
    du choix de couleur (Plus → Apparence).
    ========================================================= */
 
-/* Thème sombre (par défaut).
-   Les fonds et les textes sont des gris légèrement teintés par la couleur d'accent :
-   jaune -> brun chaud, bleu -> gris bleuté, vert -> gris vert... */
+/* Thème sombre (par défaut) : design flat, fonds et contours en gris neutres,
+   la couleur d'accent sert au reste (montants clés, actions, sélection).
+   Trois styles de gris au choix (Plus → Apparence) : Ardoise (ci-dessous), Graphite, Noir contour. */
 :root {
-  --bg: color-mix(in oklab, var(--accent) 7%, #161617);
-  --surface: color-mix(in oklab, var(--accent) 10%, #202022);
-  --surface-2: color-mix(in oklab, var(--accent) 13%, #2A2A2D);
-  --line: color-mix(in oklab, var(--accent) 15%, #333336);
-  --ink: color-mix(in oklab, var(--accent) 8%, #F3F3F1);
-  --ink-2: color-mix(in oklab, var(--accent) 16%, #BDBDBA);
-  --ink-3: color-mix(in oklab, var(--accent) 16%, #9C9C99);
-  --ink-4: color-mix(in oklab, var(--accent) 14%, #737371);
-  --income: #8FD19E;
-  --expense: #F08C7A;
+  --bg: #0b0e0f;
+  --surface: #151b1e;
+  --surface-2: #22282b;
+  --line: #2f3437;
+  --ink: #F1F3F4;
+  --ink-2: #C9CDCF;
+  --ink-3: #A3A8AA;
+  --ink-4: #7d8082;
+  --bar: #494e50;
+  --income: #34D399;
+  --expense: #F87171;
   --warn: #F2A65A;
-  --overlay: rgba(8, 8, 8, 0.65);
-  --outside: color-mix(in oklab, var(--accent) 5%, #0F0F10);
+  --overlay: rgba(0, 0, 0, 0.7);
+  --outside: #000000;
   /* Force des couleurs de données (catégories, comptes) : réduite en thème clair pour rester lisible */
   --data-strength: 100%;
 
-  --accent: #8DB4EE;
-  --accent-ink: #2A1F0A;
+  --accent: #38BDF8;
+  --accent-ink: #0b0e0f;
   --accent-text: color-mix(in srgb, var(--accent) var(--data-strength), var(--ink));
 
   /* Colonne "téléphone", y compris sur PC */
@@ -36,22 +37,20 @@
   color-scheme: dark;
 }
 
-/* Thème sombre "profond" : au lieu d'un gris teinté, les fonds sont la couleur d'accent
-   elle-même, très sombre (même teinte, luminosité basse). Turquoise -> bleu canard,
-   jaune -> brun olive, rose -> prune... Les navigateurs trop anciens gardent les gris ci-dessus. */
-@supports (color: oklch(from red l c h)) {
-  :root {
-    --bg: oklch(from var(--accent) 0.14 calc(c * 0.45) h);
-    --surface: oklch(from var(--accent) 0.21 calc(c * 0.45) h);
-    --surface-2: oklch(from var(--accent) 0.26 calc(c * 0.42) h);
-    --line: oklch(from var(--accent) 0.3 calc(c * 0.38) h);
-    --ink: oklch(from var(--accent) 0.96 calc(c * 0.08) h);
-    --ink-2: oklch(from var(--accent) 0.84 calc(c * 0.16) h);
-    --ink-3: oklch(from var(--accent) 0.74 calc(c * 0.18) h);
-    --ink-4: oklch(from var(--accent) 0.60 calc(c * 0.2) h);
-    --outside: oklch(from var(--accent) 0.1 calc(c * 0.4) h);
-    --overlay: oklch(from var(--accent) 0.12 calc(c * 0.3) h / 0.7);
-  }
+/* Graphite : fond #151b1e, cartes un cran plus claires */
+:root[data-surface="graphite"]:not([data-theme="light"]) {
+  --bg: #151b1e;
+  --surface: #22282b;
+  --surface-2: #2f3437;
+  --line: #3c4144;
+}
+
+/* Noir contour : fond noir, cartes cernées d'un trait gris */
+:root[data-surface="contour"]:not([data-theme="light"]) {
+  --bg: #000000;
+  --surface: #0b0e0f;
+  --surface-2: #151b1e;
+  --line: #2f3437;
 }
 
 /* Thème clair, teinté de la même façon */
@@ -63,11 +62,12 @@
   --ink: color-mix(in oklab, var(--accent) 10%, #1D1D1B);
   --ink-2: color-mix(in oklab, var(--accent) 14%, #55554F);
   --ink-3: color-mix(in oklab, var(--accent) 14%, #74746D);
-  --ink-4: color-mix(in oklab, var(--accent) 14%, #A3A39C);
-  --income: #2E8B57;
-  --expense: #C2452F;
+  --ink-4: color-mix(in oklab, var(--accent) 14%, #85857E);
+  --income: #047857;
+  --expense: #B91C1C;
   --warn: #B66A12;
   --overlay: rgba(30, 30, 28, 0.4);
+  --bar: color-mix(in srgb, var(--ink-3) 45%, transparent);
   --outside: color-mix(in oklab, var(--accent) 16%, #E9E9E6);
   --data-strength: 58%;
   color-scheme: light;
@@ -165,6 +165,20 @@ button {
   justify-content: space-between;
   gap: 12px;
   padding: calc(22px + env(safe-area-inset-top)) 20px 10px; /* de l'air sous la barre d'état du téléphone */
+  /* L'en-tête reste en haut pendant qu'on fait défiler. Transparent tout en haut ; dès que le
+     contenu passe dessous, une barre grise translucide (pas un fond noir) le garde lisible. */
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  border-bottom: 1px solid transparent;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.header.scrolled {
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom-color: var(--line);
 }
 
 .screen {
@@ -197,7 +211,7 @@ button {
 .section-title {
   font-size: 15px;
   font-weight: 700;
-  color: var(--accent-text);
+  color: var(--ink-3);
 }
 
 /* Phrase de bilan : le texte en gris, les montants en clair */
@@ -374,8 +388,8 @@ button {
 }
 
 .icon-btn {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: none;
   border-radius: 50%;
   background: none;
@@ -397,6 +411,8 @@ button {
 
 /* Petit bouton secondaire ("Corriger un solde", "Budgets"...) : un contour fin pour qu'il se lise comme un bouton */
 .link {
+  position: relative;
+  min-height: 34px;
   background: none;
   border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
   border-radius: 999px;
@@ -507,8 +523,8 @@ button {
 }
 
 .segmented button.active {
-  background: var(--surface);
-  color: var(--ink);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* Choix d'une source ou d'une catégorie */
@@ -562,7 +578,7 @@ button {
 }
 
 .choice-sub {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -575,7 +591,7 @@ button {
 }
 
 .choice.vertical .choice-title {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   max-width: 100%;
   line-height: 1.2;
@@ -700,8 +716,8 @@ button {
   height: 100%;
   border: none;
   background: none;
-  color: var(--ink-4);
-  font-size: 11px;
+  color: var(--ink-3);
+  font-size: 12px;
   font-weight: 700;
   display: flex;
   flex-direction: column;
@@ -764,7 +780,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   padding: 5px 10px;
   border-radius: 20px;
@@ -845,9 +861,9 @@ button {
 }
 
 .filter {
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 17px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
   border: 1.5px solid var(--line);
   background: none;
   font-size: 13px;
@@ -1031,64 +1047,27 @@ button {
   color: color-mix(in srgb, var(--c) var(--data-strength), var(--ink));
 }
 
-/* ---------- Choix de couleur dans l'en-tête ---------- */
+/* ---------- Cloche des rappels (en-tête) ---------- */
 
-.color-dot {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--c);
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--line);
+.bell-btn {
+  position: relative;
 }
 
-.popover-catcher {
-  position: fixed;
-  inset: 0;
-  z-index: 9500;
-}
-
-.color-popover {
+.bell-dot {
   position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 9600;
-  width: 264px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px;
-  border-radius: 18px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-  animation: fadeIn 0.15s ease;
-}
-
-.color-popover-label {
+  top: 6px;
+  right: 5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--warn);
+  color: #1a1206;
   font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-3);
-}
-
-.color-popover-swatches {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 6px;
-}
-
-/* Vignettes de fond plus petites dans la palette de l'en-tête */
-.bg-choices.small .bg-thumb {
-  width: 40px;
-  height: 55px;
-  border-radius: 10px;
-}
-
-.bg-choices.small .bg-thumb > span {
-  transform: scale(0.125);
-}
-
-.bg-choices.small .bg-choice {
-  font-size: 11px;
+  font-weight: 800;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 /* Case à cocher ronde (comptes de l'écran d'accueil) */
@@ -1208,7 +1187,7 @@ button {
   border-radius: 9px;
   background: var(--warn);
   color: #1a1206;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   line-height: 18px;
   text-align: center;
@@ -1235,15 +1214,18 @@ button {
   isolation: isolate;
 }
 
+/* L'effet est fixe : il reste en place quand on fait défiler le contenu */
 [data-bg] .app-shell::before {
   content: "";
-  position: absolute;
+  position: fixed;
   z-index: -1;
   top: 0;
-  left: 0;
-  right: 0;
+  left: var(--app-side);
+  right: var(--app-side);
   height: var(--deco-h, 520px);
   background: var(--deco);
+  -webkit-mask-image: var(--deco-mask, none);
+  mask-image: var(--deco-mask, none);
   pointer-events: none;
 }
 
@@ -1260,18 +1242,21 @@ button {
 /* B. Formes floues : de grandes taches de couleur */
 [data-bg="blobs"],
 [data-deco="blobs"] {
-  --deco-h: 100%;
+  --deco-h: 100dvh;
   --deco:
     radial-gradient(280px 280px at 90% 40px, color-mix(in oklab, var(--accent) 60%, transparent), transparent 70%),
     radial-gradient(320px 320px at 0% 380px, color-mix(in oklab, oklch(from var(--accent) l c calc(h + 60)) 50%, transparent), transparent 70%),
-    radial-gradient(240px 240px at 100% 900px, color-mix(in oklab, var(--accent) 25%, transparent), transparent 70%);
+    radial-gradient(240px 240px at 100% 92%, color-mix(in oklab, var(--accent) 25%, transparent), transparent 70%);
 }
 
-/* C. Dégradé : la couleur en haut qui se fond dans le fond */
-[data-bg="gradient"],
-[data-deco="gradient"] {
-  --deco-h: 700px;
-  --deco: linear-gradient(180deg, color-mix(in oklab, var(--accent) 42%, var(--bg)) 0%, var(--bg) 100%);
+/* C. Grille : un quadrillage léger, comme du papier millimétré, concentré en haut de l'écran */
+[data-bg="grid"],
+[data-deco="grid"] {
+  --deco-h: 100dvh;
+  --deco:
+    linear-gradient(color-mix(in oklab, var(--accent) 16%, transparent) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, color-mix(in oklab, var(--accent) 16%, transparent) 1px, transparent 1px) 0 0 / 28px 28px;
+  --deco-mask: radial-gradient(120% 60% at 50% 0%, #000 0%, transparent 80%);
 }
 
 /* D. Ondes : des arcs concentriques autour du total */
@@ -1280,22 +1265,6 @@ button {
   --deco:
     radial-gradient(circle at 50% -60px, transparent 0 120px, color-mix(in oklab, var(--accent) 16%, transparent) 121px 122px, transparent 123px 190px, color-mix(in oklab, var(--accent) 11%, transparent) 191px 192px, transparent 193px 270px, color-mix(in oklab, var(--accent) 7%, transparent) 271px 272px, transparent 273px),
     radial-gradient(90% 60% at 50% -10%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 70%);
-}
-
-/* Cartes un peu transparentes pour laisser voir le fond ; verre plus marqué avec les formes floues */
-[data-bg] .box,
-[data-bg] .account-tile {
-  background: color-mix(in oklab, var(--surface) 82%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-[data-bg="blobs"] .box,
-[data-bg="blobs"] .account-tile,
-[data-bg="blobs"] .view-switch {
-  background: color-mix(in oklab, var(--surface) 62%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
 }
 
 /* Aperçus du réglage : un écran de 320 x 440 réduit à 48 x 66, les cinq sur une ligne */
@@ -1313,7 +1282,7 @@ button {
   padding: 0;
   border: none;
   background: none;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--ink-3);
 }
@@ -1342,6 +1311,8 @@ button {
   transform: scale(0.15);
   transform-origin: 0 0;
   background: var(--deco, none);
+  -webkit-mask-image: var(--deco-mask, none);
+  mask-image: var(--deco-mask, none);
 }
 
 /* Texte d'accueil de l'écran de connexion ("Salama !") */
@@ -1514,13 +1485,6 @@ button {
 }
 
 /* Petit clin d'œil sous le total de l'accueil ("Volabeako !" / "Volakeliko…") */
-.header-sub {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-3);
-  margin-top: 1px;
-}
-
 /* "Plus de détails" dans le formulaire d'opération */
 .more-toggle {
   display: flex;
@@ -1566,7 +1530,7 @@ button {
 }
 
 .icon-picker-title {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--ink-3);
   margin-bottom: 6px;
@@ -1610,7 +1574,7 @@ button {
 }
 
 .stat-label {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--ink-3);
 }
@@ -1624,7 +1588,7 @@ button {
 }
 
 .stat-note {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -1667,7 +1631,7 @@ button {
   display: grid;
   gap: 2px;
   margin-top: 6px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   text-align: center;
   white-space: nowrap;
@@ -1680,7 +1644,7 @@ button {
 
 /* Part d'une catégorie ou d'un compte : "37 %" */
 .share {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
   margin-right: 8px;
   white-space: nowrap;
@@ -1700,4 +1664,237 @@ button {
 
 .insights li + li {
   border-top: 1px solid var(--line);
+}
+
+/* ---------- Ergonomie (règles ui-ux-pro-max) ---------- */
+
+/* Les petits boutons-pilules gardent leur look mais se touchent sur 44 px de haut */
+.link::after,
+.chip::after {
+  content: "";
+  position: absolute;
+  inset: -5px -2px;
+}
+
+.chip {
+  position: relative;
+}
+
+/* Pas de délai de 300 ms au toucher, retour visuel immédiat */
+button,
+a,
+label {
+  touch-action: manipulation;
+}
+
+/* Montants : chiffres nets, légèrement resserrés */
+.headline,
+.line-value,
+.stat-value,
+.tx-amount {
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Design flat : aplats, pas de flou ni d'ombre, angles plus droits ---------- */
+
+/* Bordures (Plus → Apparence) : douces par défaut, arrondies ou droites au choix */
+:root {
+  --r-card: 10px;
+  --r-control: 10px;
+  --r-chip: 8px;
+  --r-icon: 9px;
+}
+
+:root[data-corners="round"] {
+  --r-card: 20px;
+  --r-control: 14px;
+  --r-chip: 999px;
+  --r-icon: 50%;
+}
+
+:root[data-corners="sharp"] {
+  --r-card: 2px;
+  --r-control: 2px;
+  --r-chip: 2px;
+  --r-icon: 2px;
+}
+
+.box,
+.account-tile,
+.stat,
+.view-switch {
+  border-radius: var(--r-card);
+}
+
+.segmented,
+.segmented button,
+.view-switch button,
+.btn,
+.input,
+.choice {
+  border-radius: var(--r-control);
+}
+
+.filter,
+.link {
+  border-radius: var(--r-chip);
+}
+
+.link,
+.filter {
+  border-color: var(--line);
+}
+
+/* Noir contour : les cartes sont cernées d'un trait plutôt que posées sur un fond plus clair */
+:root[data-surface="contour"]:not([data-theme="light"]) :is(.box, .account-tile, .stat, .view-switch, .segmented) {
+  border: 1px solid var(--line);
+}
+
+/* Icônes : carrés gris, pictogramme de la couleur de la catégorie */
+.tx-icon {
+  border-radius: var(--r-icon);
+  background: var(--surface-2);
+}
+
+/* Graphite : pictogrammes et barres de catégories dans la couleur d'accent */
+:root[data-surface="graphite"]:not([data-theme="light"]) :is(.tx-icon, .line-label > span:first-child, .cat-row > span:first-child) {
+  color: var(--accent) !important;
+}
+
+:root[data-surface="graphite"]:not([data-theme="light"]) .progress > div {
+  background: var(--accent) !important;
+}
+
+.progress,
+.progress > div,
+.daily-bar span {
+  border-radius: 2px;
+}
+
+.daily-bar span {
+  background: var(--bar);
+}
+
+.tabbar {
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+
+/* Couleur perso : la pastille montre la couleur choisie entourée d'un arc-en-ciel */
+.swatch-custom {
+  background:
+    radial-gradient(circle, var(--c) 0 52%, transparent 53%),
+    conic-gradient(#f87171, #fbbf24, #a3e635, #34d399, #38bdf8, #818cf8, #e879f9, #f87171);
+}
+
+/* Curseur de teinte */
+.hue-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  background: transparent;
+}
+
+.hue-slider::-webkit-slider-runnable-track {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--track);
+}
+
+.hue-slider::-moz-range-track {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--track);
+}
+
+.hue-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid var(--ink);
+}
+
+.hue-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid var(--ink);
+}
+
+/* Aperçu de la Grille : traits épaissis pour rester visibles une fois réduits */
+.bg-thumb[data-deco="grid"] > span {
+  background:
+    linear-gradient(color-mix(in oklab, var(--accent) 45%, transparent) 6px, transparent 6px) 0 0 / 70px 70px,
+    linear-gradient(90deg, color-mix(in oklab, var(--accent) 45%, transparent) 6px, transparent 6px) 0 0 / 70px 70px;
+}
+
+/* ---------- Logo et total ---------- */
+
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.logo-name {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+/* Petit total de l'en-tête : il glisse en place quand le grand total disparaît */
+.header-total {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--accent-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: header-total-in 0.2s ease-out;
+}
+
+@keyframes header-total-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Grand total en haut de l'accueil */
+.total-hero {
+  padding: 6px 20px 2px;
+}
+
+.total-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+
+.total-amount {
+  display: block;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--accent-text);
+}
+
+.total-amount.neg,
+.header-total.neg {
+  color: var(--expense);
 }

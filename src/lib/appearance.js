@@ -3,14 +3,69 @@
 // pas dans Firestore. Chaque téléphone ou PC garde son propre choix.
 import { useState, useEffect } from "react";
 
-// Couleurs d'accent, toutes assez claires pour porter un texte foncé
+// Couleurs d'accent, toutes assez lumineuses pour porter un texte foncé
 export const ACCENTS = [
-  { id: "yellow", label: "Jaune", color: "#F5C76B" },
-  { id: "orange", label: "Orange", color: "#F2A160" },
-  { id: "pink", label: "Rose", color: "#EE9AB0" },
-  { id: "green", label: "Vert", color: "#9BD3A0" },
-  { id: "teal", label: "Turquoise", color: "#7CCBC4" },
-  { id: "blue", label: "Bleu", color: "#8DB4EE" },
+  { id: "azure", label: "Azur", color: "#38BDF8" },
+  { id: "mint", label: "Menthe", color: "#34D399" },
+  { id: "coral", label: "Corail", color: "#FB7185" },
+  { id: "amber", label: "Ambre", color: "#FBBF24" },
+  { id: "lime", label: "Lime", color: "#A3E635" },
+];
+
+// Anciennes couleurs (avant la refonte) -> la plus proche dans la nouvelle liste
+const LEGACY_ACCENTS = {
+  blue: "azure", teal: "azure", green: "mint", yellow: "amber", orange: "amber", pink: "coral",
+  electric: "azure", cobalt: "azure", periwinkle: "azure",
+};
+
+// Couleur perso : on ne choisit que la teinte (0 à 359). La luminosité et l'intensité restent
+// celles des couleurs proposées (oklch L 0.78, C 0.16), pour garder la même nuance et un texte
+// foncé lisible dessus. Si la teinte sort des couleurs affichables, l'intensité baisse un peu.
+const CUSTOM_L = 0.78;
+const CUSTOM_C = 0.16;
+
+const oklchToRgb = (L, C, hue) => {
+  const a = C * Math.cos((hue * Math.PI) / 180);
+  const b = C * Math.sin((hue * Math.PI) / 180);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+  const toSrgb = v => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+  ].map(toSrgb);
+};
+
+const rgbToHex = (rgb) => "#" + rgb.map(v => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+
+export const customColor = (hue) => {
+  for (let c = CUSTOM_C; c > 0; c -= 0.005) {
+    const rgb = oklchToRgb(CUSTOM_L, c, hue);
+    if (rgb.every(v => v >= -0.0001 && v <= 1.0001)) return rgbToHex(rgb);
+  }
+  return rgbToHex(oklchToRgb(CUSTOM_L, 0, hue));
+};
+
+// La couleur d'accent réellement utilisée : une des couleurs proposées, ou la couleur perso
+export const accentColorOf = ({ accent, customHue = 200 }) =>
+  accent === "custom" ? customColor(customHue) : (ACCENTS.find(x => x.id === accent) || ACCENTS[0]).color;
+
+export const CUSTOM_ACCENT_LABEL = "Ta couleur";
+
+// Styles du thème sombre : trois jeux de gris pour les fonds, cartes et contours (voir index.css)
+export const SURFACES = [
+  { id: "ardoise", label: "Ardoise", bg: "#0b0e0f" },
+  { id: "graphite", label: "Graphite", bg: "#151b1e" },
+  { id: "contour", label: "Noir contour", bg: "#000000" },
+];
+
+// Bordures : la forme des angles des cartes, boutons et icônes (voir --r-* dans index.css)
+export const CORNERS = [
+  { id: "round", label: "Arrondies" },
+  { id: "soft", label: "Douces" },
+  { id: "sharp", label: "Droites" },
 ];
 
 // Fonds décoratifs (voir "Fond décoratif" dans index.css)
@@ -18,7 +73,7 @@ export const BACKGROUNDS = [
   { id: "plain", label: "Uni" },
   { id: "halo", label: "Halo" },
   { id: "blobs", label: "Formes" },
-  { id: "gradient", label: "Dégradé" },
+  { id: "grid", label: "Grille" },
   { id: "rings", label: "Ondes" },
 ];
 
@@ -30,11 +85,17 @@ export const THEMES = [
 
 const STORAGE_KEY = "suivi-depenses-apparence";
 // accountsView : affichage des comptes sur l'accueil, "list" (lignes) ou "grid" (cases)
-const DEFAULT = { theme: "dark", accent: "blue", accountsView: "list", background: "gradient" };
+// v : version du réglage. La v2 (design flat) repart sans fond décoratif.
+const DEFAULT = { v: 2, theme: "dark", accent: "azure", customHue: 200, surface: "ardoise", corners: "soft", accountsView: "list", background: "plain" };
 
 export const loadAppearance = () => {
   try {
-    return { ...DEFAULT, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") };
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    const appearance = { ...DEFAULT, ...saved };
+    if (LEGACY_ACCENTS[appearance.accent]) appearance.accent = LEGACY_ACCENTS[appearance.accent];
+    if (saved.v !== 2 || !BACKGROUNDS.some(b => b.id === appearance.background)) appearance.background = "plain";
+    appearance.v = 2;
+    return appearance;
   } catch {
     return DEFAULT; // navigation privée, stockage bloqué...
   }
@@ -56,48 +117,27 @@ const mixHex = (a, b, weight) => {
     .join("");
 };
 
-// Version très sombre d'une couleur, même calcul que --bg en thème sombre (index.css) :
-// oklch(from couleur 0.14 calc(c * 0.45) h). En oklab, garder la teinte et réduire la
-// saturation revient à multiplier a et b par le même facteur.
-const deepHex = (hex, lightness = 0.14, chroma = 0.45) => {
-  const toLinear = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-  const toSrgb = v => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
-  const [r, g, b] = [0, 1, 2].map(i => toLinear(parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255));
-
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-  const A = (1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s) * chroma;
-  const B = (0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s) * chroma;
-
-  const l2 = (lightness + 0.3963377774 * A + 0.2158037573 * B) ** 3;
-  const m2 = (lightness - 0.1055613458 * A - 0.0638541728 * B) ** 3;
-  const s2 = (lightness - 0.0894841775 * A - 1.2914855480 * B) ** 3;
-  return "#" + [
-    4.0767416621 * l2 - 3.3077115913 * m2 + 0.2309699292 * s2,
-    -1.2684380046 * l2 + 2.6097574011 * m2 - 0.3413193965 * s2,
-    -0.0041960863 * l2 - 0.7034186147 * m2 + 1.7076147010 * s2,
-  ].map(v => Math.round(Math.min(1, Math.max(0, toSrgb(v))) * 255).toString(16).padStart(2, "0")).join("");
-};
-
 const systemPrefersLight = () => window.matchMedia("(prefers-color-scheme: light)").matches;
 
 // "auto" -> le thème du téléphone
 export const resolveTheme = (theme) => (theme === "auto" ? (systemPrefersLight() ? "light" : "dark") : theme);
 
-// Applique l'apparence à la page : data-theme et data-bg sur <html>, couleur d'accent en variable CSS
-export const applyAppearance = ({ theme, accent, background }) => {
+// Applique l'apparence à la page : data-theme, data-surface et data-bg sur <html>, couleur d'accent en variable CSS
+export const applyAppearance = ({ theme, accent, customHue, surface, corners, background }) => {
   const root = document.documentElement;
   const resolved = resolveTheme(theme);
+  const style = SURFACES.find(x => x.id === surface) || SURFACES[0];
   root.dataset.theme = resolved;
+  root.dataset.surface = style.id;
+  root.dataset.corners = CORNERS.some(c => c.id === corners) ? corners : "soft";
   if (background && background !== "plain") root.dataset.bg = background;
   else delete root.dataset.bg;
 
-  const a = ACCENTS.find(x => x.id === accent) || ACCENTS[0];
-  root.style.setProperty("--accent", a.color);
+  const color = accentColorOf({ accent, customHue });
+  root.style.setProperty("--accent", color);
 
-  // Couleur de la barre du navigateur sur mobile : la même teinte que le fond (voir --bg dans index.css)
-  const bg = resolved === "light" ? mixHex(a.color, "#F7F7F5", 0.12) : deepHex(a.color);
+  // Couleur de la barre du navigateur sur mobile : la même que le fond (voir --bg dans index.css)
+  const bg = resolved === "light" ? mixHex(color, "#F7F7F5", 0.12) : style.bg;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
 };
 

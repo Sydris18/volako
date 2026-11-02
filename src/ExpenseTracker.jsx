@@ -3,13 +3,12 @@
 import { useState, useEffect, useRef } from "react";
 import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
-import { IconHome, IconList, IconPlus, IconChecklist, IconSettings, IconSun, IconMoon, IconCloudOff, IconCloudUpload, IconEye, IconEyeOff } from "@tabler/icons-react";
+import { IconHome, IconList, IconPlus, IconChecklist, IconSettings, IconBell, IconCloudOff, IconCloudUpload, IconEye, IconEyeOff } from "@tabler/icons-react";
 import { db, auth } from "./firebaseConfig.js";
 import {
   CATEGORY_COLORS, EMPTY_DATA, SOURCES, SUGGESTED_SOURCES, categoriesOf, categoryUsesOf, removeCategoryChanges, removeSubcategoryChanges, advanceReminder, daysBetween, shoppingTotalsOf,
   hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyScheduled, byDateDesc, monthOf, periodOf, todayMG, toCSV, downloadFile, formatCurrency, setAmountsHidden, itemKey,
 } from "./lib/finance.js";
-import { resolveTheme } from "./lib/appearance.js";
 import DashboardView from "./components/DashboardView.jsx";
 import TransactionsView from "./components/TransactionsView.jsx";
 import SuiviView from "./components/SuiviView.jsx";
@@ -21,12 +20,12 @@ import AccountsSheet from "./components/AccountsSheet.jsx";
 import BudgetsSheet from "./components/BudgetsSheet.jsx";
 import CategoriesSheet from "./components/CategoriesSheet.jsx";
 import WelcomeModal from "./components/WelcomeModal.jsx";
-import ColorButton from "./components/ColorButton.jsx";
 import FavoritesSheet from "./components/FavoritesSheet.jsx";
 import { PinSheet } from "./components/PinLock.jsx";
 import { hasPin } from "./lib/pin.js";
 import { printMonthReport } from "./lib/report.js";
 import { Sheet, Field, ConfirmDialog } from "./components/ui.jsx";
+import Logo from "./components/Logo.jsx";
 
 const TABS = [
   { id: "dashboard", label: "Accueil", icon: IconHome },
@@ -40,6 +39,18 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState("dashboard");
   const [month, setMonth] = useState(() => monthOf(todayMG()));
+  // En-tête collant : il prend un fond dès que le contenu défile dessous
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Le grand total de l'accueil : quand il passe sous l'en-tête, un petit total s'affiche à côté du logo
+  const totalRef = useRef(null);
+  const [totalHidden, setTotalHidden] = useState(false);
   const [opsView, setOpsView] = useState("list"); // Opérations : "list" ou "analysis"
   const [analysisPeriod, setAnalysisPeriod] = useState(() => periodOf("month", todayMG()));
   // null = fermé, {} = nouvelle opération, opération = modification,
@@ -371,8 +382,6 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
   };
 
   // Bascule rapide clair / sombre depuis l'en-tête
-  const isLight = resolveTheme(appearance.theme) === "light";
-  const toggleTheme = () => onAppearanceChange({ theme: isLight ? "dark" : "light" });
 
   const currentTab = TABS.find(t => t.id === tab);
   const openNewTx = () => setTxForm({});
@@ -389,6 +398,14 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
     after: { listId: list.id },
   });
 
+  useEffect(() => {
+    const el = totalRef.current;
+    if (!el) return setTotalHidden(false);
+    const observer = new IntersectionObserver(([entry]) => setTotalHidden(!entry.isIntersecting), { rootMargin: "-76px 0px 0px 0px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [tab, loaded]);
+
   const openReminders = () => {
     setSuiviSection("reminders");
     setTab("suivi");
@@ -396,15 +413,17 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
 
   return (
     <>
-      <header className="header">
-        {/* Accueil : le total à la place d'un titre, pour gagner une ligne */}
+      <header className={`header ${scrolled ? "scrolled" : ""}`}>
+        {/* Accueil : le logo ; le total vient à côté quand le grand total n'est plus visible */}
         {currentTab.title
           ? <h1 className="headline">{currentTab.title}</h1>
           : (
-            <div>
-              <h1 className="headline">Total : <span className={capital >= 0 ? "accent-text" : "neg"}>{capital < 0 && "−"}{formatCurrency(Math.abs(capital))}</span></h1>
-              {/* Clin d'œil selon la santé des comptes : "ma grosse somme" ou "mon petit argent" */}
-              <p className="header-sub">{capital < 0 || sources.some(s => s.current < 0) ? "vola kely sisa 😭" : "vola be ann 😁"}</p>
+            <div className="header-brand">
+              <h1 className="sr-only">Volako</h1>
+              <Logo compact={totalHidden} />
+              {totalHidden && (
+                <span className={`header-total ${capital < 0 ? "neg" : ""}`}>{capital < 0 && "−"}{formatCurrency(Math.abs(capital))}</span>
+              )}
             </div>
           )}
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -418,9 +437,14 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
           >
             {appearance.discreet ? <IconEyeOff size={21} /> : <IconEye size={21} />}
           </button>
-          <ColorButton accent={appearance.accent} background={appearance.background} onChange={onAppearanceChange} />
-          <button className="icon-btn" onClick={toggleTheme} aria-label={isLight ? "Passer en thème sombre" : "Passer en thème clair"}>
-            {isLight ? <IconMoon size={21} /> : <IconSun size={21} />}
+          {/* Rappels : la pastille compte ceux à payer aujourd'hui ou en retard */}
+          <button
+            className="icon-btn bell-btn"
+            onClick={openReminders}
+            aria-label={dueCount > 0 ? `Rappels : ${dueCount} à payer` : "Rappels"}
+          >
+            <IconBell size={21} />
+            {dueCount > 0 && <span className="bell-dot">{dueCount}</span>}
           </button>
         </div>
       </header>
@@ -428,6 +452,12 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
       <main>
         {!loaded && <div className="empty">Chargement de tes comptes…</div>}
 
+        {loaded && tab === "dashboard" && (
+          <section ref={totalRef} className="total-hero" aria-label="Total de tes comptes">
+            <span className="total-label">Total</span>
+            <strong className={`total-amount ${capital < 0 ? "neg" : ""}`}>{capital < 0 && "−"}{formatCurrency(Math.abs(capital))}</strong>
+          </section>
+        )}
         {loaded && tab === "dashboard" && (
           <DashboardView
             data={data}

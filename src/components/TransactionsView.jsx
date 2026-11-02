@@ -5,6 +5,7 @@ import { monthOf, periodOf, byDateDesc, formatMonth, formatDayHeading, formatCur
 import MonthPicker from "./MonthPicker.jsx";
 import TransactionRow from "./TransactionRow.jsx";
 import AnalysisView from "./AnalysisView.jsx";
+import { useSwipe, neighborOf } from "../lib/useSwipe.js";
 import { EmptyState, Segmented } from "./ui.jsx";
 
 const VIEWS = [
@@ -57,10 +58,20 @@ export default function TransactionsView({ transactions, categories, sources, mo
   });
 
   // En passant à l'analyse par mois, on garde le mois affiché dans la liste
+  // Sens du dernier changement, pour faire glisser le contenu du bon côté
+  const [slide, setSlide] = useState("");
   const changeView = (next) => {
+    if (!next || next === view) return;
     if (next === "analysis" && period.kind === "month") onPeriodChange(periodOf("month", `${month}-01`));
+    setSlide(VIEWS.findIndex(v => v.id === next) > VIEWS.findIndex(v => v.id === view) ? "slide-from-right" : "slide-from-left");
     onViewChange(next);
   };
+
+  // Balayer vers la gauche : Analyse ; vers la droite : Liste
+  const swipe = useSwipe({
+    onNext: () => changeView(neighborOf(VIEWS, view, 1)),
+    onPrevious: () => changeView(neighborOf(VIEWS, view, -1)),
+  });
 
   const viewSwitch = (
     <div style={{ marginBottom: 14 }}>
@@ -70,23 +81,26 @@ export default function TransactionsView({ transactions, categories, sources, mo
 
   if (view === "analysis") {
     return (
-      <div className="screen">
+      <div className="screen" {...swipe}>
         {viewSwitch}
-        <AnalysisView
-          transactions={transactions}
-          categories={categories}
-          sources={sources}
-          period={period}
-          onPeriodChange={onPeriodChange}
-          onOpenTx={onOpenTx}
-        />
+        <div key="analysis" className={slide}>
+          <AnalysisView
+            transactions={transactions}
+            categories={categories}
+            sources={sources}
+            period={period}
+            onPeriodChange={onPeriodChange}
+            onOpenTx={onOpenTx}
+          />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="screen">
+    <div className="screen" {...swipe}>
       {viewSwitch}
+      <div key="list" className={slide}>
       <div className="search">
         <IconSearch size={18} />
         <input
@@ -146,6 +160,7 @@ export default function TransactionsView({ transactions, categories, sources, mo
               Aucune opération en {formatMonth(month).toLowerCase()}.
             </EmptyState>
       )}
+      </div>
     </div>
   );
 }

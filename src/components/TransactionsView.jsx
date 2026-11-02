@@ -37,6 +37,7 @@ export default function TransactionsView({ transactions, categories, sources, mo
       const category = categoryLabelOf(categories, t); // catégorie et sous-catégorie
       return normalize(t.label).includes(query)
         || normalize(category).includes(query)
+        || normalize(t.place || "").includes(query)
         || (digits && String(t.amount).includes(digits));
     })
     .sort(byDateDesc);
@@ -58,7 +59,7 @@ export default function TransactionsView({ transactions, categories, sources, mo
           type="search"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Taxi-be, courses, 12 500…"
+          placeholder="Taxi-be, Analakely, 12 500…"
           aria-label="Rechercher une opération"
         />
       </div>

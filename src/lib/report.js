@@ -36,7 +36,7 @@ export const monthReportHTML = (data, categories, sources, month) => {
     <tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th>Compte</th><th class="num">Montant</th></tr>
     ${txs.map(t => `<tr>
       <td>${formatDate(t.date)}</td>
-      <td>${escape(t.label)}</td>
+      <td>${escape(t.label)}${t.place ? `<br><span class="muted">${escape(t.place)}</span>` : ""}</td>
       <td>${t.type === "transfer" ? "Transfert" : escape(categoryLabelOf(categories, t))}</td>
       <td>${escape(sourceLabel(t.source))}${t.type === "transfer" ? ` → ${escape(sourceLabel(t.to))}` : ""}</td>
       <td class="num">${sign(t)}${ar(t.amount)}</td>

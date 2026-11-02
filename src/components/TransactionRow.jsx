@@ -12,6 +12,7 @@ export default function TransactionRow({ tx, categories, sources, onOpen, showDa
   const subtitle = isTransfer
     ? `${source?.label} vers ${sourceOf(tx.to)?.label}${tx.fee ? `, frais ${formatCurrency(tx.fee)}` : ""}`
     : `${categoryLabelOf(categories, tx) || "Sans catégorie"}, ${source?.label}`;
+  const where = tx.place ? `, ${tx.place}` : "";
   const sign = tx.type === "income" ? "+" : tx.type === "expense" ? "−" : "";
 
   return (
@@ -23,7 +24,7 @@ export default function TransactionRow({ tx, categories, sources, onOpen, showDa
         <span className="tx-title ellipsis">{tx.label}</span>
         <span className="tx-sub">
           {tx.recurringId && <IconRepeat size={13} aria-label="Chaque mois" style={{ flexShrink: 0 }} />}
-          <span className="ellipsis">{showDate ? `${formatDate(tx.date)}, ${subtitle}` : subtitle}</span>
+          <span className="ellipsis">{showDate ? `${formatDate(tx.date)}, ${subtitle}${where}` : `${subtitle}${where}`}</span>
         </span>
       </span>
       <span className={`tx-amount ${tx.type === "income" ? "pos" : ""}`} style={isTransfer ? { color: "var(--ink-3)" } : undefined}>

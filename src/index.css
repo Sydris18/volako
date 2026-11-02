@@ -1520,3 +1520,73 @@ button {
   color: var(--ink-3);
   margin-top: 1px;
 }
+
+/* "Plus de détails" dans le formulaire d'opération */
+.more-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.more-section {
+  padding: 2px 2px 4px;
+}
+
+.place-coords {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.place-coords a {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+/* Choix d'une icône par thème (catégories perso) */
+.icon-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.icon-picker-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-3);
+  margin-bottom: 6px;
+}
+
+.icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.icon-picker-grid .choice {
+  padding: 9px 0;
+}
+
+/* Sous-catégorie perso : le nom se touche pour renommer */
+.chip-label {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+}

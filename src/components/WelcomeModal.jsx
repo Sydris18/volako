@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { IconX, IconPlus, IconCheck } from "@tabler/icons-react";
 import { SOURCES, SUGGESTED_SOURCES, formatCurrency } from "../lib/finance.js";
-import { Icon, CUSTOM_ICONS } from "../lib/icons.jsx";
+import { Icon, IconPicker, CUSTOM_ICONS } from "../lib/icons.jsx";
 import { Sheet, MoneyInput } from "./ui.jsx";
 
 const FIRST_ICON = Object.keys(CUSTOM_ICONS)[0];
@@ -145,23 +145,7 @@ export default function WelcomeModal({ customCategories, onAddCategory, onDelete
               <IconPlus size={22} />
             </button>
           </div>
-          <div className="choice-grid" role="radiogroup" aria-label="Icône" style={{ gridTemplateColumns: "repeat(6, 1fr)", gap: 6 }}>
-            {Object.entries(CUSTOM_ICONS).map(([name, label]) => (
-              <button
-                key={name}
-                type="button"
-                role="radio"
-                aria-checked={newCategory.icon === name}
-                aria-label={label}
-                title={label}
-                className={`choice vertical ${newCategory.icon === name ? "selected" : ""}`}
-                style={{ padding: "10px 0" }}
-                onClick={() => setNewCategory(c => ({ ...c, icon: name }))}
-              >
-                <span className="choice-icon"><Icon name={name} size={22} /></span>
-              </button>
-            ))}
-          </div>
+          <IconPicker value={newCategory.icon} onChange={icon => setNewCategory(c => ({ ...c, icon }))} />
         </form>
 
         {customCategories.length > 0 && (

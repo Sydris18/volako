@@ -500,7 +500,7 @@ export const toCSV = (txs, categories, sources) => {
   const typeLabel = { expense: "Dépense", income: "Revenu", transfer: "Transfert" };
   const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const rows = [
-    ["Date", "Type", "Libellé", "Montant (MGA)", "Frais (MGA)", "Source", "Vers", "Catégorie", "Sous-catégorie"],
+    ["Date", "Type", "Libellé", "Montant (MGA)", "Frais (MGA)", "Source", "Vers", "Catégorie", "Sous-catégorie", "Lieu"],
     ...[...txs].sort(byDateDesc).map(t => [
       t.date,
       typeLabel[t.type] || t.type,
@@ -511,6 +511,7 @@ export const toCSV = (txs, categories, sources) => {
       t.type === "transfer" ? sourceLabel(t.to) : "",
       t.type === "transfer" ? "" : categories.find(c => c.id === t.category)?.label || "",
       t.type === "transfer" ? "" : categories.find(c => c.id === t.category)?.subs?.find(s => s.id === t.subcategory)?.label || "",
+      t.place || "",
     ]),
   ];
   return "﻿" + rows.map(r => r.map(cell).join(";")).join("\r\n");

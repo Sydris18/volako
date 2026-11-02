@@ -1,9 +1,9 @@
-// "Catégories" : celles de base sont fixes (cadenas) ; on peut ajouter puis retirer ses propres
+// "Catégories" : celles de base sont fixes (cadenas) ; on peut ajouter, modifier puis retirer ses propres
 // catégories, et ses propres sous-catégories dans n'importe quelle catégorie.
 import { useState } from "react";
-import { IconChevronDown, IconLock, IconPlus, IconTrash, IconX } from "@tabler/icons-react";
-import { tone } from "../lib/finance.js";
-import { Icon, CUSTOM_ICONS } from "../lib/icons.jsx";
+import { IconChevronDown, IconLock, IconPlus, IconTrash, IconX, IconPencil, IconCheck } from "@tabler/icons-react";
+import { tone, CATEGORY_COLORS } from "../lib/finance.js";
+import { Icon, IconPicker, CUSTOM_ICONS } from "../lib/icons.jsx";
 import { Sheet, Field, ConfirmDialog } from "./ui.jsx";
 
 const FIRST_ICON = Object.keys(CUSTOM_ICONS)[0];
@@ -43,57 +43,103 @@ function AddSubcategoryForm({ category, onAdd }) {
   );
 }
 
-function AddCategoryForm({ categories, onAdd }) {
-  const [category, setCategory] = useState({ label: "", icon: FIRST_ICON });
+// Ajout (category = null) ou modification d'une catégorie perso : nom, icône, couleur
+function CategoryForm({ categories, category, defaultColor, onSubmit, onCancel }) {
+  const [form, setForm] = useState({
+    label: category?.label || "",
+    icon: category?.icon || FIRST_ICON,
+    color: category?.color || defaultColor,
+  });
   const [error, setError] = useState("");
+  const id = category ? `edit-category-${category.id}` : "new-category-label";
 
   const submit = (e) => {
     e.preventDefault();
-    if (!category.label.trim()) return setError("Donne un nom à la catégorie, par exemple « Animaux ».");
-    if (categories.some(c => sameLabel(c.label, category.label))) return setError(`« ${category.label.trim()} » existe déjà.`);
-    onAdd({ label: category.label.trim(), icon: category.icon });
-    setCategory({ label: "", icon: FIRST_ICON });
+    if (!form.label.trim()) return setError("Donne un nom à la catégorie, par exemple « Animaux ».");
+    if (categories.some(c => c.id !== category?.id && sameLabel(c.label, form.label))) return setError(`« ${form.label.trim()} » existe déjà.`);
+    onSubmit({ label: form.label.trim(), icon: form.icon, color: form.color });
+    if (!category) setForm({ label: "", icon: FIRST_ICON, color: defaultColor });
     setError("");
   };
 
   return (
     <form onSubmit={submit} className="box stack" style={{ padding: 16, gap: 12 }}>
-      <Field label="Nom de la catégorie" htmlFor="new-category-label">
+      <Field label="Nom de la catégorie" htmlFor={id}>
         <input
-          id="new-category-label"
+          id={id}
           className="input"
-          value={category.label}
-          onChange={e => { setCategory(c => ({ ...c, label: e.target.value })); setError(""); }}
-          placeholder="Animaux, projets, voiture…"
+          value={form.label}
+          onChange={e => { setForm(f => ({ ...f, label: e.target.value })); setError(""); }}
+          placeholder="Moto, animaux, projets…"
           autoComplete="off"
         />
       </Field>
-      <div className="choice-grid" role="radiogroup" aria-label="Icône" style={{ gridTemplateColumns: "repeat(6, 1fr)", gap: 6 }}>
-        {Object.entries(CUSTOM_ICONS).map(([name, label]) => (
-          <button
-            key={name}
-            type="button"
-            role="radio"
-            aria-checked={category.icon === name}
-            aria-label={label}
-            title={label}
-            className={`choice vertical ${category.icon === name ? "selected" : ""}`}
-            style={{ padding: "10px 0" }}
-            onClick={() => setCategory(c => ({ ...c, icon: name }))}
-          >
-            <span className="choice-icon"><Icon name={name} size={22} /></span>
-          </button>
-        ))}
+      <div className="field">
+        <span className="field-label">Couleur</span>
+        <div role="radiogroup" aria-label="Couleur" style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+          {CATEGORY_COLORS.map(color => (
+            <button
+              key={color}
+              type="button"
+              role="radio"
+              aria-checked={form.color === color}
+              aria-label={`Couleur ${color}`}
+              className={`swatch ${form.color === color ? "selected" : ""}`}
+              style={{ "--c": color, width: 30, height: 30 }}
+              onClick={() => setForm(f => ({ ...f, color }))}
+            >
+              {form.color === color && <IconCheck size={15} stroke={3} />}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <span className="field-label">Icône</span>
+        <IconPicker value={form.icon} onChange={icon => setForm(f => ({ ...f, icon }))} />
       </div>
       {error && <p className="neg small" role="alert">{error}</p>}
-      <button type="submit" className="btn btn-secondary btn-block"><IconPlus size={18} /> Ajouter la catégorie</button>
+      {category ? (
+        <div className="btn-row">
+          <button type="button" className="btn btn-secondary" onClick={onCancel}>Annuler</button>
+          <button type="submit" className="btn btn-primary">Enregistrer</button>
+        </div>
+      ) : (
+        <button type="submit" className="btn btn-secondary btn-block"><IconPlus size={18} /> Ajouter la catégorie</button>
+      )}
     </form>
   );
 }
 
-export default function CategoriesSheet({ categories, usesOf, onAddCategory, onDeleteCategory, onAddSubcategory, onDeleteSubcategory, onClose }) {
+// Renommer une sous-catégorie perso, directement à la place de sa puce
+function RenameSubForm({ category, sub, onSave, onCancel }) {
+  const [label, setLabel] = useState(sub.label);
+  const [error, setError] = useState("");
+  const submit = (e) => {
+    e.preventDefault();
+    if (!label.trim()) return setError("Donne un nom à la sous-catégorie.");
+    if (category.subs.some(x => x.id !== sub.id && sameLabel(x.label, label))) return setError(`« ${label.trim()} » existe déjà.`);
+    onSave(label.trim());
+  };
+  return (
+    <form onSubmit={submit} className="stack" style={{ gap: 6, width: "100%" }}>
+      <div style={{ display: "flex", gap: 6 }}>
+        <input className="input" aria-label={`Nouveau nom pour ${sub.label}`} value={label} onChange={e => { setLabel(e.target.value); setError(""); }} autoFocus style={{ height: 40 }} />
+        <button type="submit" className="btn btn-primary" aria-label="Valider le nom" style={{ width: 40, height: 40, padding: 0, flexShrink: 0 }}><IconCheck size={18} /></button>
+        <button type="button" className="btn btn-secondary" aria-label="Annuler" style={{ width: 40, height: 40, padding: 0, flexShrink: 0 }} onClick={onCancel}><IconX size={18} /></button>
+      </div>
+      {error && <p className="neg small" role="alert">{error}</p>}
+    </form>
+  );
+}
+
+export default function CategoriesSheet({
+  categories, usesOf, onAddCategory, onUpdateCategory, onDeleteCategory, onAddSubcategory, onRenameSubcategory, onDeleteSubcategory, onClose,
+}) {
   const [openId, setOpenId] = useState(null);
+  const [editingId, setEditingId] = useState(null);   // catégorie perso en cours de modification
+  const [renaming, setRenaming] = useState(null);     // { categoryId, subId } : sous-catégorie en cours de renommage
   const [toDelete, setToDelete] = useState(null); // { category } ou { category, sub }
+  const customCount = categories.filter(c => c.custom).length;
 
   const closeDialog = () => setToDelete(null);
 
@@ -138,7 +184,7 @@ export default function CategoriesSheet({ categories, usesOf, onAddCategory, onD
     <Sheet title="Catégories" onClose={onClose}>
       <div className="stack">
         <p className="hint" style={{ fontSize: 14 }}>
-          Celles marquées d'un cadenas sont fournies avec l'appli. Touche une catégorie pour voir ses sous-catégories et ajouter les tiennes.
+          Celles marquées d'un cadenas sont fournies avec l'appli. Touche une catégorie pour voir ses sous-catégories et ajouter les tiennes. Les tiennes se modifient : touche une sous-catégorie à toi pour la renommer.
         </p>
 
         <div className="box" style={{ padding: "0 16px" }}>
@@ -160,25 +206,48 @@ export default function CategoriesSheet({ categories, usesOf, onAddCategory, onD
 
                 {open && (
                   <div className="category-body">
+                    {editingId === c.id && (
+                      <CategoryForm
+                        categories={categories}
+                        category={c}
+                        onSubmit={changes => { onUpdateCategory(c.id, changes); setEditingId(null); }}
+                        onCancel={() => setEditingId(null)}
+                      />
+                    )}
                     {c.subs.length > 0 && (
                       <div className="chips">
-                        {c.subs.map(s => s.custom ? (
+                        {c.subs.map(s => (renaming?.subId === s.id && renaming.categoryId === c.id ? (
+                          <RenameSubForm
+                            key={s.id}
+                            category={c}
+                            sub={s}
+                            onSave={label => { onRenameSubcategory(c.id, s.id, label); setRenaming(null); }}
+                            onCancel={() => setRenaming(null)}
+                          />
+                        ) : s.custom ? (
                           <span key={s.id} className="chip custom" style={{ "--c": tone(c.color) }}>
-                            {s.label}
+                            <button type="button" className="chip-label" aria-label={`Renommer ${s.label}`} onClick={() => setRenaming({ categoryId: c.id, subId: s.id })}>
+                              {s.label}
+                            </button>
                             <button type="button" aria-label={`Retirer ${s.label}`} onClick={() => setToDelete({ category: c, sub: s })}>
                               <IconX size={14} stroke={2.4} />
                             </button>
                           </span>
                         ) : (
                           <span key={s.id} className="chip">{s.label}</span>
-                        ))}
+                        )))}
                       </div>
                     )}
                     <AddSubcategoryForm category={c} onAdd={onAddSubcategory} />
-                    {c.custom && (
-                      <button type="button" className="link neg" style={{ alignSelf: "flex-start" }} onClick={() => setToDelete({ category: c })}>
-                        <IconTrash size={14} /> Retirer la catégorie
-                      </button>
+                    {c.custom && editingId !== c.id && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        <button type="button" className="link" onClick={() => setEditingId(c.id)}>
+                          <IconPencil size={14} /> Modifier
+                        </button>
+                        <button type="button" className="link neg" onClick={() => setToDelete({ category: c })}>
+                          <IconTrash size={14} /> Retirer la catégorie
+                        </button>
+                      </div>
                     )}
                   </div>
                 )}
@@ -189,7 +258,11 @@ export default function CategoriesSheet({ categories, usesOf, onAddCategory, onD
 
         <div className="section stack">
           <h3 className="section-title">Ajouter une catégorie</h3>
-          <AddCategoryForm categories={categories} onAdd={onAddCategory} />
+          <CategoryForm
+            categories={categories}
+            defaultColor={CATEGORY_COLORS[customCount % CATEGORY_COLORS.length]}
+            onSubmit={onAddCategory}
+          />
         </div>
       </div>
 

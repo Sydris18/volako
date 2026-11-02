@@ -7,7 +7,7 @@ import { IconHome, IconList, IconPlus, IconChecklist, IconSettings, IconSun, Ico
 import { db, auth } from "./firebaseConfig.js";
 import {
   CATEGORY_COLORS, EMPTY_DATA, SOURCES, SUGGESTED_SOURCES, categoriesOf, categoryUsesOf, removeCategoryChanges, removeSubcategoryChanges, advanceReminder, daysBetween, shoppingTotalsOf,
-  hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyScheduled, monthOf, todayMG, toCSV, downloadFile, formatCurrency, setAmountsHidden, itemKey,
+  hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyScheduled, byDateDesc, monthOf, todayMG, toCSV, downloadFile, formatCurrency, setAmountsHidden, itemKey,
 } from "./lib/finance.js";
 import { resolveTheme } from "./lib/appearance.js";
 import DashboardView from "./components/DashboardView.jsx";
@@ -65,6 +65,8 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
   const allCategories = categoriesOf(data);
   const sources = sourceBalancesOf(data);
   const capital = sources.reduce((sum, src) => sum + src.current, 0);
+  // Lieux déjà utilisés, du plus récent au plus ancien (suggestions du formulaire)
+  const places = [...new Set([...data.transactions].sort(byDateDesc).map(t => t.place).filter(Boolean))];
   const { rates, loading: ratesLoading } = useRates();
   // Rappels à payer aujourd'hui ou en retard : pastille sur l'onglet Suivi
   const dueCount = data.reminders.filter(r => !r.done && !r.auto && daysBetween(todayMG(), r.next) <= 0).length;
@@ -187,6 +189,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
     if (favorite) {
       const model = { id: Date.now() + 2, label: tx.label, type: tx.type, amount: tx.amount, category: tx.category, source: tx.source };
       if (tx.subcategory) model.subcategory = tx.subcategory;
+      if (tx.place) model.place = tx.place;
       extra.favorites = [...data.favorites, model];
     }
 
@@ -295,9 +298,27 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
     showToast("Compte retiré.");
   };
 
-  const addCustomCategory = ({ label, icon }) => {
-    const color = CATEGORY_COLORS[data.customCategories.length % CATEGORY_COLORS.length];
-    update({ customCategories: [...data.customCategories, { id: "custom_" + Date.now(), label, icon, color }] });
+  const addCustomCategory = ({ label, icon, color }) => {
+    const newColor = color || CATEGORY_COLORS[data.customCategories.length % CATEGORY_COLORS.length];
+    update({ customCategories: [...data.customCategories, { id: "custom_" + Date.now(), label, icon, color: newColor }] });
+  };
+
+  // Nom, icône ou couleur d'une catégorie perso : les opérations suivent (elles gardent l'identifiant)
+  const updateCustomCategory = (id, changes) => {
+    // Une ancienne catégorie à emoji prend l'icône choisie (Firestore refuse les champs "undefined" : on retire la clé)
+    update({
+      customCategories: data.customCategories.map(c => {
+        if (c.id !== id) return c;
+        const updated = { ...c, ...changes };
+        delete updated.emoji;
+        return updated;
+      }),
+    });
+  };
+
+  const renameSubcategory = (categoryId, subId, label) => {
+    const subs = (data.customSubcategories[categoryId] || []).map(s => (s.id === subId ? { ...s, label } : s));
+    update({ customSubcategories: { ...data.customSubcategories, [categoryId]: subs } });
   };
 
   const deleteCustomCategory = (id) => {
@@ -490,6 +511,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
           key={txForm.id || "new"}
           transaction={txForm.id ? txForm : null}
           initial={txForm.initial}
+          places={places}
           sources={sources}
           categories={allCategories}
           onSubmit={submitTransaction}
@@ -520,7 +542,9 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
           usesOf={(categoryId, subId) => categoryUsesOf(data, categoryId, subId)}
           onAddCategory={category => { addCustomCategory(category); showToast(`« ${category.label} » ajoutée.`); }}
           onDeleteCategory={id => { deleteCustomCategory(id); showToast("Catégorie retirée."); }}
+          onUpdateCategory={(id, changes) => { updateCustomCategory(id, changes); showToast("Catégorie modifiée."); }}
           onAddSubcategory={addSubcategory}
+          onRenameSubcategory={(categoryId, subId, label) => { renameSubcategory(categoryId, subId, label); showToast("Sous-catégorie renommée."); }}
           onDeleteSubcategory={(categoryId, subId) => { update(removeSubcategoryChanges(data, categoryId, subId)); showToast("Sous-catégorie retirée."); }}
           onClose={() => setSheet(null)}
         />

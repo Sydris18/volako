@@ -1,8 +1,10 @@
 // Formulaire d'ajout / modification : dépense, revenu ou transfert entre deux comptes.
 // Le montant vient en premier : c'est ce qu'on a en tête au moment de payer.
+// Les détails moins fréquents (lieu, chaque mois, favoris) sont rangés dans "Plus de détails".
 import { useState } from "react";
-import { IconArrowUpRight, IconArrowDownLeft, IconArrowsLeftRight, IconTrash } from "@tabler/icons-react";
+import { IconArrowUpRight, IconArrowDownLeft, IconArrowsLeftRight, IconTrash, IconChevronDown, IconCurrentLocation, IconMapPin, IconX } from "@tabler/icons-react";
 import { todayMG } from "../lib/finance.js";
+import { locateMe, mapLink } from "../lib/place.js";
 import { Sheet, Field, AmountField, MoneyInput, Segmented, SourcePicker, CategoryPicker } from "./ui.jsx";
 
 const TYPES = [
@@ -25,13 +27,19 @@ const initialForm = (tx, sources) => ({
   source: tx?.source || (sources.some(s => s.id === "cash") ? "cash" : sources[0]?.id),
   to: tx?.to || sources.find(s => s.id !== (tx?.source || "cash"))?.id || sources[0]?.id,
   fee: tx?.fee ? String(tx.fee) : "",
+  place: tx?.place || "",
+  coords: tx?.coords || null,
   repeat: false,
   favorite: false,
 });
 
 // `initial` : valeurs proposées pour une nouvelle opération (rappel payé, courses terminées)
-export default function TransactionForm({ transaction, initial, sources, categories, onSubmit, onDelete, onClose }) {
+// `places` : lieux déjà utilisés, du plus récent au plus ancien
+export default function TransactionForm({ transaction, initial, sources, categories, places = [], onSubmit, onDelete, onClose }) {
   const [form, setForm] = useState(() => initialForm(transaction || initial, sources));
+  const [moreOpen, setMoreOpen] = useState(() => Boolean((transaction || initial)?.place || (transaction || initial)?.coords));
+  const [locating, setLocating] = useState(false);
+  const [placeError, setPlaceError] = useState("");
   const sourceLabel = (id) => sources.find(s => s.id === id)?.label;
   const otherSource = (id) => sources.find(s => s.id !== id)?.id ?? id;
   // Un transfert demande au moins deux comptes
@@ -66,12 +74,17 @@ export default function TransactionForm({ transaction, initial, sources, categor
     e.preventDefault();
     const amount = parseInt(form.amount);
     if (!amount) return setError("Indique le montant.");
-    if (!isTransfer && !form.label.trim()) return setError("Donne un nom à l'opération, par exemple « Courses ».");
+
+    // Sans description : le nom de la sous-catégorie, sinon de la catégorie ("Marché", "Transport")
+    const category = categories.find(c => c.id === form.category);
+    const fallback = isTransfer
+      ? `Transfert ${sourceLabel(form.source)} vers ${sourceLabel(form.to)}`
+      : category?.subs?.find(x => x.id === form.subcategory)?.label || category?.label || "Opération";
 
     const tx = {
       id: transaction?.id ?? Date.now(),
       type: form.type,
-      label: form.label.trim() || `Transfert ${sourceLabel(form.source)} vers ${sourceLabel(form.to)}`,
+      label: form.label.trim() || fallback,
       amount,
       date: form.date,
       source: form.source,
@@ -83,6 +96,8 @@ export default function TransactionForm({ transaction, initial, sources, categor
       tx.category = form.category;
       if (form.subcategory) tx.subcategory = form.subcategory;
     }
+    if (form.place.trim()) tx.place = form.place.trim();
+    if (form.coords) tx.coords = form.coords;
     if (transaction?.recurringId) tx.recurringId = transaction.recurringId;
 
     // Le parent renvoie { message, canForce } si un compte passerait à découvert
@@ -110,13 +125,13 @@ export default function TransactionForm({ transaction, initial, sources, categor
           <AmountField id="tx-amount" value={form.amount} onChange={v => set("amount", v)} />
         </Field>
 
-        <Field label={isTransfer ? "Libellé (facultatif)" : "C'était quoi ?"} htmlFor="tx-label">
+        <Field label="Description (facultatif)" htmlFor="tx-label">
           <input
             id="tx-label"
             className="input"
             value={form.label}
             onChange={e => set("label", e.target.value)}
-            placeholder={isTransfer ? "Retrait MVola" : form.type === "income" ? "Salaire" : "Courses, taxi-be, Jirama…"}
+            placeholder={isTransfer ? "Retrait MVola" : form.type === "income" ? "Salaire d'octobre" : "Courses du samedi, taxi-be…"}
             autoComplete="off"
           />
         </Field>
@@ -170,17 +185,79 @@ export default function TransactionForm({ transaction, initial, sources, categor
           <input id="tx-date" className="input" type="date" value={form.date} onChange={e => set("date", e.target.value)} />
         </Field>
 
-        {!isTransfer && !isEdit && (
-          <>
-            <label className="check">
-              <input type="checkbox" checked={form.repeat} onChange={e => set("repeat", e.target.checked)} />
-              Revient chaque mois, ajoutée toute seule (loyer, salaire…)
-            </label>
-            <label className="check">
-              <input type="checkbox" checked={form.favorite} onChange={e => set("favorite", e.target.checked)} />
-              Ajouter aux favoris, pour la noter en un toucher depuis l'accueil
-            </label>
-          </>
+        {/* Plus de détails : lieu, chaque mois, favoris */}
+        <button type="button" className="more-toggle" aria-expanded={moreOpen} onClick={() => setMoreOpen(o => !o)}>
+          Plus de détails
+          {!moreOpen && form.place && <span className="muted ellipsis">{form.place}</span>}
+          <IconChevronDown size={18} style={{ marginLeft: "auto", transform: moreOpen ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
+        </button>
+
+        {moreOpen && (
+          <div className="stack more-section">
+            <Field label="Lieu (facultatif)" htmlFor="tx-place">
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  id="tx-place"
+                  className="input"
+                  value={form.place}
+                  onChange={e => set("place", e.target.value)}
+                  placeholder="Tsena Analakely, Jumbo Score…"
+                  autoComplete="off"
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  aria-label="Utiliser ma position"
+                  title="Ma position"
+                  style={{ width: 50, padding: 0, flexShrink: 0 }}
+                  disabled={locating}
+                  onClick={async () => {
+                    setLocating(true);
+                    setPlaceError("");
+                    const found = await locateMe();
+                    setLocating(false);
+                    if (found.error) return setPlaceError(found.error);
+                    setForm(f => ({ ...f, coords: found.coords, place: found.name || f.place }));
+                    if (!found.name) setPlaceError("Position enregistrée. Le nom du lieu n'a pas pu être trouvé : écris-le si tu veux.");
+                  }}
+                >
+                  <IconCurrentLocation size={20} />
+                </button>
+              </div>
+            </Field>
+            {locating && <p className="hint">Recherche de ta position…</p>}
+            {placeError && <p className="hint">{placeError}</p>}
+            {form.coords && (
+              <div className="place-coords">
+                <IconMapPin size={16} />
+                <a href={mapLink(form.coords)} target="_blank" rel="noreferrer">Voir sur la carte</a>
+                <button type="button" className="icon-btn" style={{ width: 28, height: 28, marginLeft: "auto" }} aria-label="Retirer la position" onClick={() => set("coords", null)}>
+                  <IconX size={15} />
+                </button>
+              </div>
+            )}
+            {/* Lieux déjà utilisés : un toucher les reprend */}
+            {places.filter(p => p !== form.place).length > 0 && (
+              <div className="chips" aria-label="Lieux récents">
+                {places.filter(p => p !== form.place && p.toLowerCase().includes(form.place.trim().toLowerCase())).slice(0, 6).map(p => (
+                  <button key={p} type="button" className="filter" onClick={() => set("place", p)}>{p}</button>
+                ))}
+              </div>
+            )}
+
+            {!isTransfer && !isEdit && (
+              <>
+                <label className="check">
+                  <input type="checkbox" checked={form.repeat} onChange={e => set("repeat", e.target.checked)} />
+                  Revient chaque mois, ajoutée toute seule (loyer, salaire…)
+                </label>
+                <label className="check">
+                  <input type="checkbox" checked={form.favorite} onChange={e => set("favorite", e.target.checked)} />
+                  Ajouter aux favoris, pour la noter en un toucher depuis l'accueil
+                </label>
+              </>
+            )}
+          </div>
         )}
 
         {error && <p className="neg small" role="alert">{error}</p>}

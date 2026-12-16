@@ -1,7 +1,7 @@
 // Service worker : garde une copie des fichiers de l'appli pour qu'elle s'ouvre sans réseau.
 // (Les données, elles, sont gérées hors ligne par Firestore.)
 // Changer CACHE à chaque modification importante de ce fichier.
-const CACHE = "depenses-v6";
+const CACHE = "depenses-v7";
 
 // Police Nunito (Google Fonts) : gardée elle aussi, pour que l'appli soit identique hors ligne
 const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];

@@ -80,7 +80,7 @@
 }
 
 body {
-  font-family: 'Nunito', system-ui, sans-serif;
+  font-family: 'Outfit', system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.45;
   background: var(--bg);
@@ -188,15 +188,15 @@ button {
 /* Phrase ou titre en haut d'un écran : "Total : 4 622 500 Ar" */
 .headline {
   font-size: 19px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.01em;
 }
 
 /* Chaque section est séparée de la précédente par un trait fin */
 .section {
-  margin-top: 16px;
-  padding-top: 14px;
+  margin-top: 20px;
+  padding-top: 18px;
   border-top: 1px solid var(--line);
 }
 
@@ -209,8 +209,9 @@ button {
 }
 
 .section-title {
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   color: var(--ink-3);
 }
 
@@ -223,7 +224,7 @@ button {
 
 .sentence strong {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -261,7 +262,7 @@ button {
 }
 
 .line-value {
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -301,7 +302,7 @@ button {
 .tx-title {
   display: block;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .tx-sub {
@@ -316,7 +317,7 @@ button {
 .tx-amount {
   flex-shrink: 0;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   text-align: right;
 }
 
@@ -324,7 +325,7 @@ button {
   display: flex;
   justify-content: space-between;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-3);
   margin: 20px 2px 6px;
 }
@@ -341,7 +342,7 @@ button {
   border: none;
   border-radius: 16px;
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
   transition: transform 0.1s;
 }
 
@@ -418,7 +419,7 @@ button {
   border-radius: 999px;
   color: var(--accent-text);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 5px 12px;
   display: inline-flex;
   align-items: center;
@@ -440,7 +441,7 @@ button {
 
 .field-label {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-2);
 }
 
@@ -485,7 +486,7 @@ button {
 .input-amount {
   height: 58px;
   font-size: 24px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .input-wrap .input-amount {
@@ -494,7 +495,7 @@ button {
 
 .input-amount-suffix {
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* Choix exclusif (Dépense / Revenu / Transfert...) */
@@ -514,7 +515,7 @@ button {
   border-radius: 12px;
   background: none;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-3);
   display: inline-flex;
   align-items: center;
@@ -574,7 +575,7 @@ button {
 
 .choice-title {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .choice-sub {
@@ -664,7 +665,7 @@ button {
 
 .sheet-title {
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* Petite fenêtre de confirmation */
@@ -692,7 +693,7 @@ button {
 
 .dialog-title {
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 600;
   margin-bottom: 6px;
 }
 
@@ -718,7 +719,7 @@ button {
   background: none;
   color: var(--ink-3);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -781,7 +782,7 @@ button {
   align-items: center;
   gap: 5px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 5px 10px;
   border-radius: 20px;
   background: var(--surface-2);
@@ -810,7 +811,7 @@ button {
   padding: 12px 16px;
   border-radius: 16px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   background: var(--ink);
   color: var(--bg);
   z-index: 40000;
@@ -831,7 +832,7 @@ button {
   background: color-mix(in srgb, var(--bg) 18%, transparent);
   color: inherit;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .search {
@@ -867,7 +868,7 @@ button {
   border: 1.5px solid var(--line);
   background: none;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -895,7 +896,7 @@ button {
   border-radius: 16px;
   background: var(--surface-2);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-2);
 }
 
@@ -939,7 +940,7 @@ button {
   border: none;
   background: none;
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* Pastilles de couleur (Plus → Apparence) */
@@ -1064,7 +1065,7 @@ button {
   background: var(--warn);
   color: #1a1206;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 17px;
   text-align: center;
   box-shadow: 0 0 0 2px var(--bg);
@@ -1188,7 +1189,7 @@ button {
   background: var(--warn);
   color: #1a1206;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 18px;
   text-align: center;
 }
@@ -1283,7 +1284,7 @@ button {
   border: none;
   background: none;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-3);
 }
 
@@ -1373,7 +1374,7 @@ button {
 
 .sub-total span:last-child {
   color: var(--ink-2);
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -1442,7 +1443,7 @@ button {
   background: var(--surface);
   color: var(--ink);
   font-size: 26px;
-  font-weight: 700;
+  font-weight: 600;
   display: grid;
   place-items: center;
 }
@@ -1498,7 +1499,7 @@ button {
   background: none;
   color: var(--ink-2);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   text-align: left;
 }
 
@@ -1516,7 +1517,7 @@ button {
 
 .place-coords a {
   color: var(--accent-text);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* Choix d'une icône par thème (catégories perso) */
@@ -1531,7 +1532,7 @@ button {
 
 .icon-picker-title {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-3);
   margin-bottom: 6px;
 }
@@ -1575,13 +1576,13 @@ button {
 
 .stat-label {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-3);
 }
 
 .stat-value {
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1639,7 +1640,7 @@ button {
 
 .daily-labels .today {
   color: var(--accent-text);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* Part d'une catégorie ou d'un compte : "37 %" */
@@ -1850,7 +1851,7 @@ label {
 
 .logo-name {
   font-size: 21px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink);
 }
@@ -1858,7 +1859,7 @@ label {
 /* Petit total de l'en-tête : il glisse en place quand le grand total disparaît */
 .header-total {
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--accent-text);
   white-space: nowrap;
@@ -1881,14 +1882,14 @@ label {
 
 .total-label {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-3);
 }
 
 .total-amount {
   display: block;
   font-size: 34px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
   color: var(--accent-text);
@@ -1920,4 +1921,118 @@ label {
     opacity: 0;
     transform: translateX(-28px);
   }
+}
+
+/* ---------- Finitions : sobre et élégant ---------- */
+
+body {
+  letter-spacing: 0.005em;
+}
+
+/* Boutons secondaires plus discrets : un filet fin, une hauteur raisonnable */
+.link {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  border-color: var(--line);
+}
+
+/* Favoris : des pastilles pleines, sans contour */
+.quick-add .filter {
+  background: var(--surface);
+  border-color: transparent;
+  font-weight: 500;
+}
+
+.stat-label {
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.stat-wide {
+  grid-column: span 2;
+}
+
+/* Grand total : ce qui a bougé ce mois-ci, juste dessous */
+.total-label {
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.total-delta {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* ---------- Finitions : listes, fenêtres et réglages ---------- */
+
+/* Listes : le nom en graisse moyenne, le montant reste la donnée forte */
+.tx-title {
+  font-weight: 500;
+}
+
+.day-head {
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  margin: 22px 4px 8px;
+}
+
+.search .input {
+  height: 46px;
+}
+
+.filter {
+  font-weight: 500;
+}
+
+.filter.active,
+.segmented button.active {
+  font-weight: 600;
+}
+
+.segmented button {
+  font-weight: 500;
+}
+
+.chip {
+  font-weight: 500;
+}
+
+/* Formulaires : étiquettes plus légères, champs sans contour jusqu'au focus */
+.field-label {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--ink-3);
+}
+
+/* Fenêtres : un filet en haut pour les détacher de l'écran derrière */
+.sheet {
+  border-top: 1px solid var(--line);
+}
+
+/* Cases de choix (catégories, comptes) : aplats, la couleur seulement sur la case choisie */
+.choice {
+  border-color: transparent;
+  background: var(--surface);
+}
+
+.choice.selected {
+  border-color: var(--c, var(--accent));
+  background: color-mix(in srgb, var(--c, var(--accent)) 14%, var(--surface));
+}
+
+/* Catégories en 4 colonnes : plus de place pour le nom, coupé proprement s'il le faut */
+.choice.vertical {
+  padding: 10px 4px;
+}
+
+.choice.vertical .choice-title {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  hyphens: auto;
 }

@@ -141,7 +141,7 @@ export function ReminderRow({ reminder, categories, today, onOpen, onPay }) {
         <span className="tx-main">
           <span className="tx-title ellipsis">{reminder.label}</span>
           <span className="tx-sub">
-            <span className="ellipsis" style={late && !reminder.auto ? { color: "var(--warn)", fontWeight: 700 } : undefined}>
+            <span className="ellipsis" style={late && !reminder.auto ? { color: "var(--warn)", fontWeight: 600 } : undefined}>
               {when}{reminder.amount ? `, ${formatCurrency(reminder.amount)}` : ""}{EVERY[reminder.frequency] && `, ${EVERY[reminder.frequency]}`}
             </span>
           </span>

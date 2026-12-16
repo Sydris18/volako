@@ -144,7 +144,8 @@ export default function TransactionsView({ transactions, categories, sources, mo
           <div key={day.date}>
             <div className="day-head">
               <span>{formatDayHeading(day.date, today)}</span>
-              {net !== 0 && <span>{net > 0 ? "+" : "−"}{formatCurrency(Math.abs(net))}</span>}
+              {/* Total du jour seulement s'il y a plusieurs opérations : sinon il répète le montant */}
+              {day.items.length > 1 && net !== 0 && <span>{net > 0 ? "+" : "−"}{formatCurrency(Math.abs(net))}</span>}
             </div>
             <div className="box" style={{ padding: "0 16px" }}>
               {day.items.map(tx => <TransactionRow key={tx.id} tx={tx} categories={categories} sources={sources} onOpen={onOpenTx} />)}

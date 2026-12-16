@@ -7,7 +7,7 @@ import { IconHome, IconList, IconPlus, IconChecklist, IconSettings, IconBell, Ic
 import { db, auth } from "./firebaseConfig.js";
 import {
   CATEGORY_COLORS, EMPTY_DATA, SOURCES, SUGGESTED_SOURCES, categoriesOf, categoryUsesOf, removeCategoryChanges, removeSubcategoryChanges, advanceReminder, daysBetween, shoppingTotalsOf,
-  hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyScheduled, byDateDesc, monthOf, periodOf, todayMG, toCSV, downloadFile, backupOf, readBackup, backupSummaryOf, formatDate, formatCurrency, setAmountsHidden, itemKey,
+  hiddenSourceIdsOf, hideSourceChanges, showSourceChanges, sourceBalancesOf, startBalanceChanges, overdrawnAccounts, overdrawnMessage, applyScheduled, byDateDesc, monthOf, totalsOf, periodOf, todayMG, toCSV, downloadFile, backupOf, readBackup, backupSummaryOf, formatDate, formatCurrency, setAmountsHidden, itemKey,
 } from "./lib/finance.js";
 import DashboardView from "./components/DashboardView.jsx";
 import TransactionsView from "./components/TransactionsView.jsx";
@@ -50,6 +50,8 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
 
   // Le grand total de l'accueil : quand il passe sous l'en-tête, un petit total s'affiche à côté du logo
   const totalRef = useRef(null);
+  // Ce qui est entré moins ce qui est sorti depuis le début du mois en cours
+  const monthNet = (({ income, expenses }) => income - expenses)(totalsOf(data.transactions.filter(t => monthOf(t.date) === monthOf(todayMG()))));
   const [totalHidden, setTotalHidden] = useState(false);
   const [opsView, setOpsView] = useState("list"); // Opérations : "list" ou "analysis"
   const [analysisPeriod, setAnalysisPeriod] = useState(() => periodOf("month", todayMG()));
@@ -486,6 +488,11 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
           <section ref={totalRef} className="total-hero" aria-label="Total de tes comptes">
             <span className="total-label">Total</span>
             <strong className={`total-amount ${capital < 0 ? "neg" : ""}`}>{capital < 0 && "−"}{formatCurrency(Math.abs(capital))}</strong>
+            {monthNet !== 0 && (
+              <span className={`total-delta ${monthNet > 0 ? "pos" : "neg"}`}>
+                {monthNet > 0 ? "+" : "−"}{formatCurrency(Math.abs(monthNet))} ce mois-ci
+              </span>
+            )}
           </section>
         )}
         {loaded && tab === "dashboard" && (

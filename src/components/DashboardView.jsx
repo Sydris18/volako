@@ -3,7 +3,7 @@ import { useState } from "react";
 import { IconAlertTriangle, IconChevronRight, IconChevronDown, IconPlus, IconLayoutList, IconLayoutGrid, IconStar, IconX } from "@tabler/icons-react";
 import {
   formatCurrency, formatMonth, monthOf, shiftMonth, totalsOf, categoryTotalsOf, capitalHistoryOf, byDateDesc, tone, todayMG, upcomingReminders,
-  goalSavedOf, monthReportOf,
+  goalSavedOf, monthReportOf, periodAnalysisOf, periodOf,
 } from "../lib/finance.js";
 import { Icon } from "../lib/icons.jsx";
 import MonthPicker from "./MonthPicker.jsx";
@@ -35,11 +35,10 @@ export default function DashboardView({
 
   // Bilan du mois choisi, comparé au mois précédent
   const monthTxs = data.transactions.filter(t => monthOf(t.date) === month);
-  const prevMonth = shiftMonth(month, -1);
   const { income, expenses } = totalsOf(monthTxs);
-  const prevExpenses = totalsOf(data.transactions.filter(t => monthOf(t.date) === prevMonth)).expenses;
-  const change = prevExpenses > 0 ? Math.round(((expenses - prevExpenses) / prevExpenses) * 100) : null;
   const net = income - expenses;
+  // Mois en cours : comparé au même nombre de jours du mois d'avant (comme dans l'Analyse)
+  const { change, prevLabel } = periodAnalysisOf(data.transactions, categories, periodOf("month", `${month}-01`), todayMG());
 
   // Catégories avec des dépenses ou un budget ce mois-ci
   const catTotals = categoryTotalsOf(monthTxs);
@@ -101,7 +100,7 @@ export default function DashboardView({
                 <span className="tx-icon" style={{ width: 28, height: 28 }}><Icon item={s} size={16} /></span>
                 <span className="ellipsis muted small">{s.label}</span>
               </span>
-              <span className={`ellipsis ${s.current < 0 ? "neg" : ""}`} style={{ fontWeight: 800, fontSize: 16 }}>{formatCurrency(s.current)}</span>
+              <span className={`ellipsis ${s.current < 0 ? "neg" : ""}`} style={{ fontWeight: 700, fontSize: 16 }}>{formatCurrency(s.current)}</span>
             </div>
           ))}
         </div>
@@ -200,15 +199,23 @@ export default function DashboardView({
         {monthTxs.length === 0 ? (
           <p className="sentence">Rien d'enregistré pour l'instant.</p>
         ) : (
-          <p className="sentence">
-            Tu as gagné <strong className="pos">{formatCurrency(income)}</strong> et dépensé <strong>{formatCurrency(expenses)}</strong>.{" "}
-            {net >= 0
-              ? <>Il te reste <strong>{formatCurrency(net)}</strong>.</>
-              : <>C'est <strong className="neg">{formatCurrency(-net)}</strong> de plus que ce que tu as gagné.</>}
-            {change !== null && change !== 0 && (
-              <> Tes dépenses sont {change > 0 ? "en hausse" : "en baisse"} de {Math.abs(change)} % par rapport à {monthName(prevMonth, year)}.</>
-            )}
-          </p>
+          <div className="stats" style={{ marginTop: 10 }}>
+            <div className="stat">
+              <span className="stat-label">Revenus</span>
+              <strong className="stat-value pos">{formatCurrency(income)}</strong>
+            </div>
+            <div className="stat">
+              <span className="stat-label">Dépenses</span>
+              <strong className="stat-value">{formatCurrency(expenses)}</strong>
+              {change !== null && change !== 0 && (
+                <span className={`stat-note ellipsis ${change > 0 ? "neg" : "pos"}`}>{change > 0 ? "+" : "−"}{Math.abs(change)} % vs {prevLabel}</span>
+              )}
+            </div>
+            <div className="stat stat-wide">
+              <span className="stat-label">{net >= 0 ? "Il te reste" : "Dépensé en plus de tes revenus"}</span>
+              <strong className={`stat-value ${net < 0 ? "neg" : ""}`}>{net < 0 && "−"}{formatCurrency(Math.abs(net))}</strong>
+            </div>
+          </div>
         )}
 
         {overBudget.map(c => (

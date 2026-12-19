@@ -26,6 +26,7 @@ import { hasPin } from "./lib/pin.js";
 import { printMonthReport } from "./lib/report.js";
 import { Sheet, Field, ConfirmDialog } from "./components/ui.jsx";
 import Logo from "./components/Logo.jsx";
+import EveningReminderSheet from "./components/EveningReminderSheet.jsx";
 
 const TABS = [
   { id: "dashboard", label: "Accueil", icon: IconHome },
@@ -555,6 +556,7 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
             customCategoryCount={data.customCategories.length + Object.values(data.customSubcategories).flat().length}
             favoriteCount={data.favorites.length}
             pinEnabled={pinEnabled}
+            eveningReminder={data.pushSubscriptions.length > 0}
             ratesDetail={ratesSummary(rates)}
             appearance={appearance}
             onAppearanceChange={onAppearanceChange}
@@ -624,6 +626,14 @@ export default function ExpenseTracker({ userId, onLogout, appearance, onAppeara
         />
       )}
       {sheet === "converter" && <ConverterSheet rates={rates} onClose={() => setSheet(null)} />}
+      {sheet === "evening" && (
+        <EveningReminderSheet
+          subscriptions={data.pushSubscriptions}
+          onChange={pushSubscriptions => update({ pushSubscriptions })}
+          onToast={showToast}
+          onClose={() => setSheet(null)}
+        />
+      )}
       {sheet === "pin" && (
         <PinSheet
           enabled={pinEnabled}

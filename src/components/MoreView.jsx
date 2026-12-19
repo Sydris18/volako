@@ -1,6 +1,6 @@
 // Onglet "Plus" : apparence, réglages, export et compte
 import {
-  IconCheck, IconWallet, IconTarget, IconFileSpreadsheet, IconDownload, IconUpload, IconFileTypePdf, IconStar, IconLock,
+  IconCheck, IconBellRinging, IconWallet, IconTarget, IconFileSpreadsheet, IconDownload, IconUpload, IconFileTypePdf, IconStar, IconLock,
   IconRotateClockwise, IconLogout, IconChevronRight, IconCategory, IconArrowsExchange,
 } from "@tabler/icons-react";
 import { ACCENTS, CORNERS, SURFACES, THEMES, CUSTOM_ACCENT_LABEL, accentColorOf, customColor } from "../lib/appearance.js";
@@ -11,7 +11,7 @@ import { Segmented } from "./ui.jsx";
 const HUE_TRACK = `linear-gradient(90deg, ${Array.from({ length: 13 }, (_, i) => customColor(i * 30)).join(", ")})`;
 
 export default function MoreView({
-  email, budgetCount, customCategoryCount, favoriteCount, ratesDetail, pinEnabled, month, appearance, onAppearanceChange, onOpen,
+  email, budgetCount, customCategoryCount, favoriteCount, ratesDetail, pinEnabled, eveningReminder, month, appearance, onAppearanceChange, onOpen,
   onExportCSV, onExportJSON, onImportJSON, onExportPDF, onReset, onLogout,
 }) {
   const groups = [
@@ -37,6 +37,7 @@ export default function MoreView({
     {
       title: "Compte",
       rows: [
+        { icon: IconBellRinging, label: "Rappel du soir", detail: eveningReminder ? "20 h" : "Non", action: () => onOpen("evening") },
         { icon: IconLock, label: "Code de verrouillage", detail: pinEnabled ? "Activé" : "Non", action: () => onOpen("pin") },
         { icon: IconRotateClockwise, label: "Tout effacer et recommencer", danger: true, action: onReset },
         { icon: IconLogout, label: "Se déconnecter", danger: true, action: onLogout },

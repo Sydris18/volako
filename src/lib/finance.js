@@ -151,6 +151,7 @@ export const EMPTY_DATA = {
   shoppingLists: [], // listes d'achats (voir shoppingTotalsOf)
   shoppingPrices: {}, // dernier prix connu de chaque article : { itemKey: prix }
   favorites: [],   // opérations favorites, ajoutées en un toucher : { id, label, type, amount, category, subcategory?, source }
+  pushSubscriptions: [], // appareils abonnés au rappel du soir : { endpoint, keys, device, since } (voir lib/push.js)
 };
 
 /* ---------- Formatage ---------- */
@@ -491,6 +492,12 @@ export const monthReportOf = (data, categories, month) => {
     byCategory,
   };
 };
+
+/* ---------- Rappel du soir ---------- */
+
+// A-t-on noté au moins une opération ce jour-là ? Les opérations créées toutes seules
+// par un rappel automatique (loyer…) ne comptent pas : ce n'est pas l'utilisateur qui les a notées.
+export const recordedOn = (transactions, date) => transactions.some(t => t.date === date && !t.recurringId);
 
 /* ---------- Analyse d'une période (onglet Opérations) ---------- */
 

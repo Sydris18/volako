@@ -1,9 +1,9 @@
 // Service worker : garde une copie des fichiers de l'appli pour qu'elle s'ouvre sans réseau.
 // (Les données, elles, sont gérées hors ligne par Firestore.)
 // Changer CACHE à chaque modification importante de ce fichier.
-const CACHE = "depenses-v7";
+const CACHE = "depenses-v8";
 
-// Police Nunito (Google Fonts) : gardée elle aussi, pour que l'appli soit identique hors ligne
+// Police (Google Fonts) : gardée elle aussi, pour que l'appli soit identique hors ligne
 const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (event) => {
@@ -71,5 +71,36 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
     )
+  );
+});
+
+// Rappel du soir : la notification envoyée par la tâche de 20 h (api/daily-reminder.js)
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: event.data?.text() };
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title || "Volako", {
+      body: payload.body || "N'oublie pas d'enregistrer les opérations d'aujourd'hui.",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: "daily-reminder", // une seule notification à la fois, la nouvelle remplace l'ancienne
+      data: { url: payload.url || "/" },
+    })
+  );
+});
+
+// Toucher la notification ouvre l'appli (ou la remet au premier plan si elle est déjà ouverte)
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+      return open ? open.focus() : self.clients.openWindow(url);
+    })
   );
 });

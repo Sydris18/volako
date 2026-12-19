@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 
 .vercel
+
+# Clés de service Firebase : à ne jamais publier
+*-firebase-adminsdk-*.json
